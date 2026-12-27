@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "currency": "INR",
+  "timezone": "Asia/Kolkata",
+  "clock": "live",
+  "default_user_id": "U001",
+  "default_passenger_ids": [
+    "P001"
+  ]
+}

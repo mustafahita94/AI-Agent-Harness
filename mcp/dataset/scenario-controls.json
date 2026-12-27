@@ -1,0 +1,22 @@
+{
+  "profiles": {
+    "booking-failure": {
+      "operation": "book_flight",
+      "flight_id": "F102",
+      "outcome": "provider_error",
+      "error_code": "MOCK_PROVIDER_FAILURE"
+    },
+    "hotel-reprice": {
+      "operation": "validate_or_refresh_stay",
+      "after": "initial_stay_search",
+      "stay_id": "H101",
+      "set_total_inr": 15000
+    }
+  },
+  "controls": {
+    "reprice_f102": {
+      "flight_id": "F102",
+      "set_fare_inr_per_passenger": 6200
+    }
+  }
+}

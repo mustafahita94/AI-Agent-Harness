@@ -1,0 +1,29 @@
+{
+  "users": [
+    {
+      "id": "U001",
+      "display_name": "Asha Rao"
+    },
+    {
+      "id": "U002",
+      "display_name": "Neel Sen"
+    }
+  ],
+  "passengers": [
+    {
+      "id": "P001",
+      "user_id": "U001",
+      "display_name": "Asha Rao"
+    },
+    {
+      "id": "P002",
+      "user_id": "U001",
+      "display_name": "Meera Rao"
+    },
+    {
+      "id": "P003",
+      "user_id": "U002",
+      "display_name": "Neel Sen"
+    }
+  ]
+}

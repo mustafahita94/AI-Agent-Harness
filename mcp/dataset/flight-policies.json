@@ -1,0 +1,35 @@
+[
+  {
+    "id": "CP001",
+    "cancellation_before_departure": {
+      "refundable": false,
+      "fee_inr": null
+    },
+    "cancellation_at_or_after_departure": {
+      "refundable": false,
+      "fee_inr": null
+    }
+  },
+  {
+    "id": "CP002",
+    "cancellation_before_departure": {
+      "refundable": true,
+      "fee_inr": 1000
+    },
+    "cancellation_at_or_after_departure": {
+      "refundable": false,
+      "fee_inr": null
+    }
+  },
+  {
+    "id": "CP003",
+    "cancellation_before_departure": {
+      "refundable": true,
+      "fee_inr": 1500
+    },
+    "cancellation_at_or_after_departure": {
+      "refundable": false,
+      "fee_inr": null
+    }
+  }
+]

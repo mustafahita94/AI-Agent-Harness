@@ -1,0 +1,28 @@
+[
+  {
+    "id": "H101",
+    "name": "Goa Coral House",
+    "destination": "GOI",
+    "themes": [
+      "beach"
+    ],
+    "comfort_level": "comfortable",
+    "check_in_on": "today",
+    "check_out_on": "return",
+    "max_guests": 2,
+    "total_inr": 12000
+  },
+  {
+    "id": "H102",
+    "name": "Goa Sandbar Guesthouse",
+    "destination": "GOI",
+    "themes": [
+      "beach"
+    ],
+    "comfort_level": "basic",
+    "check_in_on": "today",
+    "check_out_on": "return",
+    "max_guests": 2,
+    "total_inr": 7000
+  }
+]

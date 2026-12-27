@@ -1,0 +1,34 @@
+[
+  {
+    "code": "BLR",
+    "city": "Bengaluru",
+    "name": "Kempegowda International Airport",
+    "aliases": [
+      "Bangalore"
+    ]
+  },
+  {
+    "code": "GOI",
+    "city": "Goa",
+    "name": "Goa International Airport (Dabolim)",
+    "aliases": [
+      "Dabolim"
+    ]
+  },
+  {
+    "code": "BOM",
+    "city": "Mumbai",
+    "name": "Chhatrapati Shivaji Maharaj International Airport",
+    "aliases": [
+      "Bombay"
+    ]
+  },
+  {
+    "code": "DEL",
+    "city": "Delhi",
+    "name": "Indira Gandhi International Airport",
+    "aliases": [
+      "New Delhi"
+    ]
+  }
+]

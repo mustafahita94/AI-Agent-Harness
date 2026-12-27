@@ -1,0 +1,54 @@
+[
+  {
+    "destination": "GOI",
+    "start_on": "today",
+    "end_on": "return",
+    "basis": "per_traveler_for_entire_trip",
+    "items": [
+      {
+        "category": "food",
+        "description": "Meals for three days",
+        "total_inr": 3000
+      },
+      {
+        "category": "local_transport",
+        "description": "Airport transfers and local travel",
+        "total_inr": 1500
+      },
+      {
+        "category": "activities",
+        "description": "Beach activities",
+        "total_inr": 1500
+      }
+    ],
+    "activities": [
+      {
+        "id": "A101",
+        "name": "Beach day package",
+        "destination": "GOI",
+        "available_from_on": "today",
+        "available_to_on": "return",
+        "time_window": "morning",
+        "duration_hours": 4,
+        "total_inr": 1500,
+        "themes": [
+          "beach"
+        ]
+      },
+      {
+        "id": "A102",
+        "name": "Sunset coastal walk",
+        "destination": "GOI",
+        "available_from_on": "today",
+        "available_to_on": "return",
+        "time_window": "evening",
+        "duration_hours": 2,
+        "total_inr": 0,
+        "themes": [
+          "beach"
+        ],
+        "note": "Included in A101 package budget; listed for time-window demos"
+      }
+    ]
+  }
+]
