@@ -32,7 +32,7 @@ flowchart LR
   ctx[Context builder] --> gw[Model gateway]
   react --> gw
   graph1 --> gw
-  gw --> openai[(OpenAI)]
+  gw --> groq[(Groq API)]
   react --> disp[Dispatcher and policy gate]
   graph1 --> disp
   cli -->|approve or deny| appr[Approval service]
@@ -85,7 +85,7 @@ A live run may pick F203, so ₹22,800 is also a correct answer. Tests that need
 | Language | Python 3.11+ | Required by the starter |
 | Simple requests | LangChain ReAct (`langchain`) | Short tool loop, little code |
 | Complex requests | LangGraph Plan and Execute (`langgraph`) | Explicit steps, a verify node and a bounded replan edge |
-| Model | OpenAI through `langchain-openai`, name from `OPENAI_MODEL` | One gateway for both modes |
+| Model | `openai/gpt-oss-120b` on Groq, through `langchain-openai` and Groq's OpenAI-compatible API | Chosen for this project in place of OpenAI's own API, which the problem statement names. One gateway serves both modes |
 | Tools | stdio MCP servers through `langchain-mcp-adapters` | Tools are discovered, not hardcoded |
 | Validation | Pydantic | Typed state and typed arguments |
 | Tracing | LangSmith and printed events | The two inspectors named in the requirements |
@@ -176,7 +176,7 @@ runtime/dataset/   working copy of the data, git-ignored        Phase 1
 
 ### Model gateway
 
-All OpenAI calls pass through `model.py`. It counts each call against the budget, applies the remaining time as a timeout, and emits `model_called` with token counts when the provider returns them.
+All model calls pass through `model.py`. It counts each call against the budget, applies the remaining time as a timeout, and emits `model_called` with token counts when the provider returns them.
 
 ### Tool registry
 
@@ -428,7 +428,9 @@ Each event is one printed line with time, run ID, name and short details. LangSm
 
 | Variable | Default | Use |
 | --- | --- | --- |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | none, `gpt-4.1-mini` | Model |
+| `OPENAI_API_KEY` | none | The Groq key. The `OPENAI_` names stay because the OpenAI packages read them |
+| `OPENAI_BASE_URL` | `https://api.groq.com/openai/v1` | Model API address |
+| `OPENAI_MODEL` | `openai/gpt-oss-120b` | Model name |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT` | `true`, none, `travel-companion`, unset | Tracing |
 | `MCP_SERVER_PYTHON` | `mcp/.venv/bin/python` | Python that runs the servers |
 | `TRAVEL_REACT_MAX_MODEL_CALLS`, `TRAVEL_REACT_MAX_TOOL_CALLS`, `TRAVEL_REACT_MAX_SECONDS` | 8, 10, 60 | ReAct limits |

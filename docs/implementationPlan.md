@@ -33,7 +33,7 @@ what failed and what you did not check. Then stop.
 | Mock store (`runtime/dataset/`) | What was really saved: preferences and bookings |
 | Unit tests (`tests/`) | Harness rules hold with a scripted model, no API key and no cost |
 
-Unit tests use `unittest`, a fixed clock, a scripted model and a temporary copy of the data. They switch LangSmith tracing off. Live demos need `OPENAI_API_KEY` and `LANGSMITH_API_KEY` in `.env` and cost money.
+Unit tests use `unittest`, a fixed clock, a scripted model and a temporary copy of the data. They switch LangSmith tracing off. Live demos need `OPENAI_API_KEY` (holding the Groq key) and `LANGSMITH_API_KEY` in `.env`. They use Groq quota and may cost money.
 
 ## Shared rules
 
