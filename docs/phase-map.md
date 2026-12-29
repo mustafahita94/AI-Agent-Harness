@@ -14,7 +14,7 @@ Every phase grows a thin slice of the harness pieces instead of finishing one pi
 | Permissions | Decides which tools may run, and when to ask | `registry.py`, `allowlist.json`, `dispatch.py`, `approval.py` |
 | Guardrails | Reject bad input and wrong results | `policy.py`, `budget.py`, `verify.py` |
 | Recovery | Handles failure without making it worse | `budget.py`, `planner.py`, `recovery.py` |
-| Observability | Shows what happened | `events.py`, LangSmith |
+| Observability | Shows what happened, and scores it | `events.py`, LangSmith, `evals/` with Langfuse |
 | MCP | Runs the tools and owns the data | `mcp_client.py`, `booking.py`, and `mcp/`, which never changes |
 
 ## Current starting point
@@ -71,6 +71,19 @@ Phase 0. The two MCP servers work and offer seven tools. The mock data passes th
 **Demo/test:** BLR to GOI today under ₹7,000, morning preferred; `tests.test_phase2`.
 
 **Expected result:** F102 at ₹5,000. No morning option fits.
+
+## After Phase 2: Evaluation add-on (optional)
+
+**Focus:** score the same cases after every phase. This is not a phase and takes no class time.
+
+| Piece | What changes now |
+| --- | --- |
+| Observability | `evals/run_evals.py` and `evals/evaluators.py` record scores in Langfuse |
+| All others | Unchanged. The agent does not depend on Langfuse |
+
+**Demo/test:** `evals.run_evals` run twice, and `tests.test_evaluators`.
+
+**Expected result:** two experiments with six scores per case, ready to compare.
 
 ## Phase 3: Session history and flight state
 
@@ -190,6 +203,7 @@ Phase 0. The two MCP servers work and offer seven tools. The mock data passes th
 
 - All unit tests: `.venv/bin/python -m unittest discover -s tests -v`
 - Smoke test: `mcp/.venv/bin/python smoke_test.py`
+- After the evaluation add-on: `.venv/bin/python -m evals.run_evals` shows no new failures in Langfuse.
 - From Phase 2: the BLR to GOI search still returns F102.
 - From Phase 3: the follow-up still keeps the budget.
 - From Phase 4: a saved preference still survives a restart.

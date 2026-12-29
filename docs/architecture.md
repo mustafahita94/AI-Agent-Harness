@@ -17,6 +17,7 @@ Nothing described here is built yet except `mcp/`. Phase numbers say when each p
 | No unauthorized or duplicate booking | Allowlist, policy gate, single-use approval, one request ID, then a check of the store. |
 | Controlled cost | One run budget shared by every model and tool call in the turn. |
 | Evidence for debugging | Printed events with fixed names, plus LangSmith traces. |
+| Quality compared from phase to phase | A fixed set of cases, scored in code, with the results kept in Langfuse |
 | Same model and tools in both sessions | Both modes use one registry, one dispatch path and one state. |
 
 **Out of scope:** real fares, payments, production identity, identity documents, live bookings, cancellation or refund writes, vector databases, sub-agents, parallel execution, a UI, production deployment, and any change to `mcp/`.
@@ -48,7 +49,7 @@ flowchart LR
   disp --> mem
 ```
 
-Left out to keep the picture readable: skills feed the context builder (section 7), the verifier runs inside both modes (section 7), and every component emits events (section 10).
+Left out to keep the picture readable: skills feed the context builder (section 7), the verifier runs inside both modes (section 7), and every component emits events (section 10). The evaluation runner sits outside the agent and drives it like a user would (section 7).
 
 ## 3. Runtime contract
 
@@ -89,6 +90,7 @@ A live run may pick F203, so ₹22,800 is also a correct answer. Tests that need
 | Tools | stdio MCP servers through `langchain-mcp-adapters` | Tools are discovered, not hardcoded |
 | Validation | Pydantic | Typed state and typed arguments |
 | Tracing | LangSmith and printed events | The two inspectors named in the requirements |
+| Evaluation | Langfuse (`langfuse==5.4.0`), used only by `evals/` | Chosen for this project. Keeps cases, runs and scores side by side. It does not replace LangSmith, which the problem statement requires for tracing |
 | Tests | `unittest` from the standard library | No extra dependency, no API key |
 | Surface | CLI only | No UI is required |
 
@@ -156,6 +158,8 @@ travel_assistant/
   recovery.py      retries and uncertain writes                 Phase 8
 tests/             test_phase1.py to test_phase8.py
 evals/cases.json   targeted evaluation cases, added per phase
+evals/evaluators.py   scores one result, in code              Evaluation add-on
+evals/run_evals.py    runs the cases, sends scores to Langfuse Evaluation add-on
 runtime/dataset/   working copy of the data, git-ignored        Phase 1
 ```
 
@@ -354,6 +358,27 @@ These are demo defaults, not measured production values. Retries and verificatio
 | Read fails or times out | Retry once, inside the budget | 8 |
 | Timed-out booking is not in the store | Retry once with the same request ID, then hand over to the user | 8 |
 
+### Evaluation with Langfuse
+
+`evals/run_evals.py` copies `evals/cases.json` into a Langfuse dataset called `travel-companion`. It then runs each case through the real agent and records one experiment per run, named after the phase and git commit. Compare experiments in Langfuse to see whether a change helped or broke something.
+
+Each case holds the user messages, including `/approve` or `/deny` where needed, and the expected record IDs, events and store result. Dates are written as `today`, `tomorrow` or `return`, because the fixtures move every day.
+
+| Score (0 or 1) | Passes when |
+| --- | --- |
+| `expected_ids` | The required flights and stays appear and forbidden ones do not |
+| `expected_events` | The required events were emitted, for example `limit_reached` |
+| `grounded` | The grounding check in `verify.py` passes |
+| `store_match` | Preferences and bookings hold exactly what the case expects |
+| `within_limits` | No run limit was passed |
+| `passed` | All of the scores above are 1 |
+
+- Code gives every score. No model judges the results. A model rating of trip pacing would be an optional extra and could never turn a failed case into a pass.
+- `cases.json` is the master copy. Do not edit the dataset in Langfuse.
+- Cases run one at a time, each on its own temporary copy of the data. This also helps with Groq rate limits.
+- `travel_assistant/` never imports Langfuse. The agent and the unit tests work without a Langfuse account.
+- `tests/test_evals.py` (Phase 8) stays the offline check. It replays the same cases with a scripted model.
+
 ## 8. Orchestration modes
 
 `router.py` picks the mode in code. A request to plan a trip, holiday or itinerary uses Plan and Execute. Everything else uses ReAct, including booking.
@@ -392,13 +417,21 @@ A live run may pick the cheaper hotel at once. To show a rejection reliably, `--
 | `runtime/dataset/scenario-controls.json` | Copied, all profiles off | Only a tester edits it. The itinerary server also records a marker there when `hotel-reprice` is on |
 | Session state | No | Yes, in memory only |
 
-Both servers receive `TRAVEL_DATASET_DIR` pointing at `runtime/dataset/`.
+Both servers receive `TRAVEL_DATASET_DIR` pointing at `runtime/dataset/`. The evaluation runner points it at a temporary copy instead, so evaluations never touch your chat data.
 
 **What the fixtures cannot do.** The seed has profiles for a booking provider error (`booking-failure`) and a hotel price change (`hotel-reprice`). It has no transient read failure and no injected text, and no server code reads its `reprice_f102` control. Phase 8 therefore simulates faults inside the harness, and changed-fare tests edit a temporary copy of the data. `mcp/` stays unchanged.
 
 ## 10. Observability
 
 Each event is one printed line with time, run ID, name and short details. LangSmith records model and tool runs under the same run ID.
+
+| Tool | Question it answers | When it is used |
+| --- | --- | --- |
+| Printed events | What did the harness decide? | Every turn |
+| LangSmith | Which steps did this run take? | Every turn |
+| Langfuse | Are the answers right, and better than last time? | Evaluation runs only |
+
+Redaction applies to Langfuse as well. It receives the case messages, final replies, event names and scores, never keys.
 
 | Event | Phase | Shows |
 | --- | ---: | --- |
@@ -432,6 +465,8 @@ Each event is one printed line with time, run ID, name and short details. LangSm
 | `OPENAI_BASE_URL` | `https://api.groq.com/openai/v1` | Model API address |
 | `OPENAI_MODEL` | `openai/gpt-oss-120b` | Model name |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT` | `true`, none, `travel-companion`, unset | Tracing |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | none | Evaluation runs only |
+| `LANGFUSE_BASE_URL` | `https://cloud.langfuse.com` (EU) | Must match the region of the Langfuse account, for example `https://us.cloud.langfuse.com` |
 | `MCP_SERVER_PYTHON` | `mcp/.venv/bin/python` | Python that runs the servers |
 | `TRAVEL_REACT_MAX_MODEL_CALLS`, `TRAVEL_REACT_MAX_TOOL_CALLS`, `TRAVEL_REACT_MAX_SECONDS` | 8, 10, 60 | ReAct limits |
 | `TRAVEL_PLAN_MAX_MODEL_CALLS`, `TRAVEL_PLAN_MAX_TOOL_CALLS`, `TRAVEL_PLAN_MAX_SECONDS`, `TRAVEL_PLAN_MAX_REPLANS` | 24, 32, 120, 2 | Plan limits |

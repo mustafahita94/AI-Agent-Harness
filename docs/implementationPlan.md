@@ -30,6 +30,7 @@ what failed and what you did not check. Then stop.
 | --- | --- |
 | CLI reply and printed events | What the user saw, and what the harness decided and why |
 | LangSmith | Which model and tool runs really happened, in what order, with tokens when available |
+| Langfuse | Whether the evaluation cases pass, compared with earlier phases (after the evaluation add-on) |
 | Mock store (`runtime/dataset/`) | What was really saved: preferences and bookings |
 | Unit tests (`tests/`) | Harness rules hold with a scripted model, no API key and no cost |
 
@@ -46,7 +47,7 @@ Unit tests use `unittest`, a fixed clock, a scripted model and a temporary copy 
 | No early writes | `book_flight` is not in `allowlist.json` before Phase 7, and the server setting that enables it is never set before then |
 | Data | The harness works on `runtime/dataset/`. It never changes `mcp/` |
 | Evidence | A fluent reply is not a pass |
-| Evaluation | Each phase adds its demo to `evals/cases.json` with the expected IDs, events and store result |
+| Evaluation | Each phase adds its demo to `evals/cases.json` with the expected IDs, events and store result. After the evaluation add-on, run the cases before each commit |
 
 ## Phase flow
 
@@ -440,6 +441,47 @@ Unit tests cover: one retry and no more; retries count against the budget; an un
 
 ---
 
+## Evaluation add-on: Langfuse
+
+This is not a phase. It is optional, sits outside the two class sessions and does not change the order of Phases 0 to 8. Build it after the Phase 2 commit, when there are first answers to score.
+
+**Time:** 20 minutes, outside class.
+
+**Objective:** Score the same cases after every phase and compare the results.
+
+**Build**
+- Add `langfuse==5.4.0` to `requirements.txt` and install it.
+- `evals/evaluators.py`: the six scores in section 7 of the architecture, in code.
+- `evals/run_evals.py`: update the `travel-companion` dataset from `evals/cases.json`, run the cases one at a time on temporary data copies, and record one experiment. Skip cases whose phase is not built yet.
+- `--phase N` runs the cases of one phase only. `--offline` prints the scores and sends nothing to Langfuse. It still calls the model.
+
+**Do not build yet:** Langfuse inside `travel_assistant/`, a model as judge, or anything that replaces LangSmith.
+
+**Demo:** run the cases, change nothing, run them again, then compare both experiments in Langfuse.
+
+**Test**
+
+```bash
+.venv/bin/python -m unittest tests.test_evaluators -v
+.venv/bin/python -m evals.run_evals --offline
+.venv/bin/python -m evals.run_evals
+```
+
+Unit tests cover: a correct result passes; an invented ID, a missing event, an unexpected booking and a passed limit each fail the right score. Live runs need `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` in `.env`, and use Groq quota.
+
+**Done when**
+- [ ] The dataset in Langfuse has the same number of cases as `cases.json`.
+- [ ] One experiment shows six scores for every case that ran.
+- [ ] A case with a deliberately wrong expectation fails.
+- [ ] The agent still starts with the Langfuse keys removed.
+- [ ] `runtime/dataset/` is unchanged after a run.
+
+**Git checkpoint:** `git commit -m "Evaluation add-on: Langfuse experiments"`
+
+**Afterwards:** run `.venv/bin/python -m evals.run_evals` before each phase commit. Live model answers vary, so rerun a failed case once before you treat it as a bug. A booking, privacy or limit failure is always a bug.
+
+---
+
 ## Deliverables
 
 | Deliverable | Phase |
@@ -456,6 +498,7 @@ Unit tests cover: one retry and no more; retries count against the budget; an un
 | Approval gate and verified booking | 7 |
 | Recovery and injection defense | 8 |
 | Evaluation dataset | Cases added in every phase from 1, finished in 8 |
+| Langfuse experiments (optional) | Add-on after 2, run at each commit from then on |
 | Observed trace reports | LangSmith link noted at each commit from 1 |
 | Demo deployment | Not planned. Needs a prepared environment |
 
