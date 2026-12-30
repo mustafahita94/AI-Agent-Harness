@@ -76,5 +76,46 @@
       ],
       "store": "unchanged"
     }
+  },
+  {
+    "id": "p3-next-day",
+    "phase": 3,
+    "messages": [
+      "Find BLR to GOI flights today under ₹7,000.",
+      "What about the next day?"
+    ],
+    "expect": {
+      "ids": [
+        "F122"
+      ],
+      "not_ids": [
+        "F121"
+      ],
+      "events": [
+        "tool_started",
+        "state_changed"
+      ],
+      "store": "unchanged"
+    }
+  },
+  {
+    "id": "p3-select",
+    "phase": 3,
+    "messages": [
+      "Find BLR to GOI flights today under ₹7,000.",
+      "What about the next day?",
+      "Select the second flight.",
+      "Which flight did I select, and what does it cost?"
+    ],
+    "expect": {
+      "ids": [
+        "F125"
+      ],
+      "events": [
+        "state_changed",
+        "verification_finished"
+      ],
+      "store": "unchanged"
+    }
   }
 ]

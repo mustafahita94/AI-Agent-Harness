@@ -6,7 +6,8 @@
       "get_booking",
       "search_hotels",
       "search_activities",
-      "get_destination_estimates"
+      "get_destination_estimates",
+      "select_flight"
     ],
     "ask": []
   }

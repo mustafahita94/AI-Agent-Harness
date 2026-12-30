@@ -14,9 +14,14 @@ def flight_ids(text: str) -> set[str]:
     return {match.upper() for match in FLIGHT_ID.findall(text)}
 
 
-def ungrounded_ids(answer: str, results: Iterable[tuple[str, dict[str, Any]]], user_message: str) -> list[str]:
-    """IDs in the answer that no successful tool result and not the user mentioned."""
-    known = flight_ids(user_message)
+def ungrounded_ids(
+    answer: str,
+    results: Iterable[tuple[str, dict[str, Any]]],
+    user_message: str,
+    session_ids: Iterable[str] = (),
+) -> list[str]:
+    """IDs in the answer that no tool result in this session and not the user mentioned."""
+    known = flight_ids(user_message) | set(session_ids)
     for _, result in results:
         if result.get("ok"):
             known |= flight_ids(json.dumps(result))

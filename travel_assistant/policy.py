@@ -75,6 +75,22 @@ class FlightDetails(_Args):
         return value
 
 
+class SelectFlight(_Args):
+    position: int | None = Field(default=None, ge=1)
+    flight_id: str | None = None
+
+    @field_validator("flight_id")
+    @classmethod
+    def _id(cls, value: str | None) -> str | None:
+        return None if value is None else FlightDetails(flight_id=value).flight_id
+
+    @model_validator(mode="after")
+    def _one(self) -> "SelectFlight":
+        if (self.position is None) == (self.flight_id is None):
+            raise ValueError("give either a position or a flight_id")
+        return self
+
+
 class GetBooking(_Args):
     reference: str | None = None
     request_id: str | None = None
@@ -131,6 +147,7 @@ MODELS: dict[str, type[_Args]] = {
     "search_flights": SearchFlights,
     "get_flight_details": FlightDetails,
     "get_booking": GetBooking,
+    "select_flight": SelectFlight,
     "search_hotels": SearchHotels,
     "search_activities": SearchActivities,
     "get_destination_estimates": DestinationEstimates,

@@ -23,6 +23,10 @@ class ToolRegistry:
             self._tools[tool.name] = tool
         self._allowlist = allowlist
 
+    def extended(self, tools: Iterable[Any]) -> ToolRegistry:
+        """A copy that also holds the harness's own tools. The allowlist still applies."""
+        return ToolRegistry([*self._tools.values(), *tools], self._allowlist)
+
     @property
     def allowlist(self) -> dict[str, dict[str, list[str]]]:
         return self._allowlist

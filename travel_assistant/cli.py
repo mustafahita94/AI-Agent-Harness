@@ -1,4 +1,4 @@
-"""The chat loop. One ReAct run per message, no memory between messages."""
+"""The chat loop. One ReAct run per message, with state kept for the session."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ from .model import ModelGateway, Tracing, create_model
 from .policy import airport_aliases
 from .react import run_react
 from .registry import ToolRegistry, load_allowlist
+from .state import SessionState
+from .tools import LOCAL_TOOLS
 
 MODE = "react"
 
@@ -43,22 +45,23 @@ class Assistant:
         callbacks: Sequence[Any] = (),
     ) -> None:
         self._model = model
-        self._registry = registry
+        self._registry = registry.extended(LOCAL_TOOLS)
         self._clock = clock
         self._events = events
         self._gateway = ModelGateway(events)
-        self._dispatcher = Dispatcher(registry, clock, events, airports)
+        self._dispatcher = Dispatcher(self._registry, clock, events, airports)
         self._limits = limits
         self._callbacks = callbacks
         self.user_id = user_id
         self.session_id = str(uuid4())
+        self.state = SessionState(session_id=self.session_id, user_id=user_id)
 
     async def turn(self, message: str) -> str:
         run_id = uuid4()
-        run = Run(str(run_id), self.user_id, Budget(self._limits), MODE)
+        run = Run(str(run_id), self.user_id, Budget(self._limits), MODE, self.state)
         self._events.emit("run_started", run.run_id, session=self.session_id[:8], user=self.user_id)
         self._events.emit("clock_read", run.run_id, now=self._clock.now().isoformat())
-        messages = context.build(self._clock, self._registry.names(MODE), message)
+        messages = context.build(self._clock, self._registry.names(MODE), message, self.state)
         reason = "answered"
         try:
             answer, messages = await self._ask(messages, run, run_id)
@@ -75,6 +78,8 @@ class Assistant:
             )
         except APIError as error:
             reason, answer = "model_error", explain(error)
+        if reason != "model_error":
+            self.state.remember(message, answer)
         self._events.emit(
             "run_finished",
             run.run_id,
@@ -106,7 +111,7 @@ class Assistant:
         self, answer: str, messages: list[BaseMessage], message: str, run: Run
     ) -> tuple[str, str]:
         """Check the flight IDs in the answer, with one correction attempt."""
-        unknown = verify.ungrounded_ids(answer, run.results, message)
+        unknown = verify.ungrounded_ids(answer, run.results, message, run.state.grounded_ids)
         self._report_grounding(run, unknown)
         if not unknown:
             return "answered", answer
@@ -115,7 +120,7 @@ class Assistant:
             "Answer again using only tool results."
         )
         answer, _ = await self._ask([*messages, correction], run, uuid4(), "travel-correction")
-        unknown = verify.ungrounded_ids(answer, run.results, message)
+        unknown = verify.ungrounded_ids(answer, run.results, message, run.state.grounded_ids)
         self._report_grounding(run, unknown)
         if answer and not unknown:
             return "answered", answer

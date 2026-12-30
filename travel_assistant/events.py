@@ -19,6 +19,7 @@ EVENTS = {
     "tool_finished",
     "limit_reached",
     "verification_finished",
+    "state_changed",
 }
 
 _KEY_PATTERN = re.compile(
