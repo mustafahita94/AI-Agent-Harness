@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .budget import Limits
 from .ratelimit import RateLimits
+from .recovery import FAULTS
 
 ROOT = Path(__file__).resolve().parent.parent
 MCP_ROOT = ROOT / "mcp"
@@ -45,6 +46,7 @@ class Settings:
     plan_limits: Limits = PLAN_LIMITS
     rate_limits: RateLimits = RateLimits()
     approval_ttl: int = 300
+    fault: str = ""
 
     @property
     def secrets(self) -> list[str]:
@@ -63,6 +65,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             raise ConfigError(f"{name} must be a whole number of 1 or more")
         return int(value)
 
+    fault = read("TRAVEL_FAULT")
+    if fault and fault not in FAULTS:
+        raise ConfigError(f"TRAVEL_FAULT must be one of: {', '.join(FAULTS)}")
     langsmith_key = read("LANGSMITH_API_KEY")
     wants_tracing = read("LANGSMITH_TRACING", "true").lower() in {"1", "true", "yes", "on"}
     return Settings(
@@ -86,6 +91,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             replans=limit("TRAVEL_PLAN_MAX_REPLANS", PLAN_LIMITS.replans),
         ),
         approval_ttl=limit("TRAVEL_APPROVAL_TTL_SECONDS", 300),
+        fault=fault,
         rate_limits=RateLimits(
             requests_per_minute=limit("TRAVEL_MODEL_REQUESTS_PER_MINUTE", 10),
             tokens_per_minute=limit("TRAVEL_MODEL_TOKENS_PER_MINUTE", 8000),

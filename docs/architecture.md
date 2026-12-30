@@ -355,7 +355,7 @@ These are demo defaults, not measured production values. Retries and verificatio
 | Same call with the same arguments a third time | Deny it and tell the model | 2 |
 | Trip breaks a rule | Replan with the exact violations, at most twice, then say no valid trip was found | 6 |
 | Booking call times out | Look it up by request ID, never claim success without a record | 7 |
-| Read fails or times out | Retry once, inside the budget | 8 |
+| Read fails or times out | Retry once, inside the budget. One call gets at most 15 seconds | 8 |
 | Timed-out booking is not in the store | Retry once with the same request ID, then hand over to the user | 8 |
 
 ### Evaluation with Langfuse

@@ -14,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
 from openai import APIConnectionError, APIError, APIStatusError
 
-from . import approval, booking, context, planner, router, verify
+from . import approval, booking, context, planner, recovery, router, verify
 from .budget import Budget, LimitReached, Limits
 from .clock import Clock
 from .config import PLAN_LIMITS, RUNTIME_DATASET, Settings, check_user, load_travelers, prepare_dataset
@@ -61,6 +61,8 @@ class Assistant:
         travelers: Callable[[], Any] | None = None,
         open_writer: Callable[[], Any] | None = None,
         approval_ttl: int = 300,
+        fault: str = "",
+        call_timeout: float = recovery.CALL_TIMEOUT_SECONDS,
     ) -> None:
         self._model = model
         self._registry = registry.masked(BOOK_FLIGHT).extended(LOCAL_TOOLS)
@@ -70,7 +72,8 @@ class Assistant:
         self._preferences = preferences or PreferenceStore()
         self._skills = load_skills()
         self._dispatcher = Dispatcher(
-            self._registry, clock, events, airports, self._preferences, self._skills, travelers, approval_ttl
+            self._registry, clock, events, airports, self._preferences, self._skills, travelers, approval_ttl,
+            recovery.Faults(fault), call_timeout,
         )
         self._open_writer = open_writer
         self._limits = limits
@@ -152,7 +155,7 @@ class Assistant:
             reason = "limit_reached"
             answer = (
                 f"I stopped at the {limit.limit} limit. I cannot confirm a booking. "
-                "Check your bookings before trying again."
+                f"Check your bookings before trying again. {limit.note}".rstrip()
             )
         self.state.remember(command, answer)
         self._finished(run, reason)
@@ -285,8 +288,11 @@ async def chat(
             lambda: load_travelers(dataset),
             lambda: booking.write_server(settings.server_python, dataset),
             settings.approval_ttl,
+            settings.fault,
         )
         write(f"AI Travel Companion, user {user_id}. Type /quit to leave, /approve or /deny to answer a booking.")
+        if settings.fault:
+            write(f"Simulated fault: {settings.fault}, once in this session.")
         if seed_candidate:
             write(f"Seeded run: trip plans start from the {seed_candidate} candidate.")
         saved = ", ".join(f"{key}={value}" for key, value in preferences.get(user_id).items())

@@ -29,6 +29,8 @@ EVENTS = {
     "replan_started",
     "approval_requested",
     "approval_resolved",
+    "retry_scheduled",
+    "write_uncertain",
 }
 
 _KEY_PATTERN = re.compile(

@@ -48,6 +48,8 @@ Answer in short plain text. No markdown, no bold and no tables."""
 
 
 def wrap_tool_result(text: str) -> str:
+    # Hostile text must not be able to close the block and pose as instructions.
+    text = text.replace("untrusted_tool_data", "untrusted-tool-data")
     return f"<untrusted_tool_data>\n{text}\n</untrusted_tool_data>"
 
 

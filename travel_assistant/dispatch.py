@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from . import approval, policy
+from . import approval, policy, recovery
 from .budget import Budget, LimitReached
 from .clock import Clock
 from .events import EventLog
@@ -47,6 +47,8 @@ class Dispatcher:
         skills: Mapping[str, Skill],
         travelers: Callable[[], Mapping[str, Any]] | None = None,
         approval_ttl: int = 300,
+        faults: recovery.Faults | None = None,
+        call_timeout: float = recovery.CALL_TIMEOUT_SECONDS,
     ) -> None:
         self._registry = registry
         self._clock = clock
@@ -56,6 +58,8 @@ class Dispatcher:
         self._skills = skills
         self._travelers = travelers
         self._approval_ttl = approval_ttl
+        self._faults = faults or recovery.Faults()
+        self._call_timeout = call_timeout
         # Calls run one at a time, in the order proposed, so state updates are predictable.
         self._lock = asyncio.Lock()
 
@@ -104,19 +108,19 @@ class Dispatcher:
             run.budget.use_tool_call()
             self._events.emit("tool_started", run.run_id, tool=tool, args=cleaned)
             started = run.budget.elapsed()
+            simulated = False
             try:
-                raw = await asyncio.wait_for(writer.ainvoke(cleaned), run.budget.remaining_seconds())
+                timeout = min(run.budget.remaining_seconds(), self._call_timeout)
+                raw = await asyncio.wait_for(writer.ainvoke(cleaned), timeout)
+                if self._faults.take("book_timeout_after_write"):
+                    simulated = True
+                    raise TimeoutError  # the server answered, the harness never hears it
                 result = policy.parse_result(raw)
             except TimeoutError:
                 result = {"ok": False, "error_code": "TIMEOUT", "error": "The booking call timed out"}
             except Exception as error:
                 result = {"ok": False, "error_code": "TOOL_ERROR", "error": f"{tool} failed ({type(error).__name__})"}
-            details = {"ok": result["ok"]}
-            if not result["ok"]:
-                details["error_code"] = result.get("error_code")
-            self._events.emit(
-                "tool_finished", run.run_id, tool=tool, seconds=round(run.budget.elapsed() - started, 1), **details
-            )
+            self._finish(run, tool, started, result, simulated)
             return result
 
     async def _propose(self, flight_id: str, run: Run) -> dict[str, Any]:
@@ -194,19 +198,18 @@ class Dispatcher:
         elif tool == "load_skill":
             result = self._load(run, **cleaned)
         else:
-            result = await self._execute(tool, cleaned, run)
-        details = {"ok": result["ok"]}
-        if result["ok"]:
-            if "count" in result:
-                details["count"] = result["count"]
-            found = result.get("flights") or result.get("hotels") or result.get("activities")
-            if found:
-                details["ids"] = [item["id"] for item in found]
-        else:
-            details["error_code"] = result.get("error_code")
-        self._events.emit(
-            "tool_finished", run.run_id, tool=tool, seconds=round(run.budget.elapsed() - started, 1), **details
-        )
+            # A server tool, and only reads reach here. A failed one is tried once more.
+            result, simulated = await self._execute(tool, cleaned, run)
+            if recovery.transient(result):
+                self._finish(run, tool, started, result, simulated)
+                run.budget.use_tool_call()
+                self._events.emit(
+                    "retry_scheduled", run.run_id, tool=tool, attempt=2, reason=result["error_code"]
+                )
+                self._events.emit("tool_started", run.run_id, tool=tool, args=cleaned)
+                started = run.budget.elapsed()
+                result, simulated = await self._execute(tool, cleaned, run)
+        self._finish(run, tool, started, result)
         # 7. State, only from calls that succeeded.
         # A planner's searches leave the chat's own search and list as they were.
         if run.mode != "react":
@@ -240,17 +243,41 @@ class Dispatcher:
         # The text goes into the instructions, not into this untrusted result.
         return {"ok": True, "loaded": name}
 
-    async def _execute(self, tool: str, args: dict[str, Any], run: Run) -> dict[str, Any]:
-        """Call the MCP server inside the remaining time."""
+    def _finish(
+        self, run: Run, tool: str, started: float, result: Mapping[str, Any], simulated: bool = False
+    ) -> None:
+        details: dict[str, Any] = {"ok": result["ok"]}
+        if result["ok"]:
+            if "count" in result:
+                details["count"] = result["count"]
+            found = result.get("flights") or result.get("hotels") or result.get("activities")
+            if found:
+                details["ids"] = [item["id"] for item in found]
+        else:
+            details["error_code"] = result.get("error_code")
+        if simulated:
+            details["simulated"] = True
+        self._events.emit(
+            "tool_finished", run.run_id, tool=tool, seconds=round(run.budget.elapsed() - started, 1), **details
+        )
+
+    async def _execute(self, tool: str, args: dict[str, Any], run: Run) -> tuple[dict[str, Any], bool]:
+        """Call the MCP server once. Returns the result and whether its failure was simulated."""
+        remaining = run.budget.remaining_seconds()
+        timed_out = {"ok": False, "error_code": "TIMEOUT", "error": f"{tool} timed out"}
+        if self._faults.take("read_timeout_once"):
+            return timed_out, True
         try:
-            raw = await asyncio.wait_for(self._registry.get(tool).ainvoke(args), run.budget.remaining_seconds())
-            return self._check(tool, policy.parse_result(raw), run)
+            raw = await asyncio.wait_for(self._registry.get(tool).ainvoke(args), min(remaining, self._call_timeout))
+            return self._check(tool, policy.parse_result(raw), run), False
         except LimitReached:
             raise
         except TimeoutError:
-            raise LimitReached("seconds", run.budget.limits.seconds) from None
+            if remaining <= self._call_timeout:  # it was the run's time that ran out
+                raise LimitReached("seconds", run.budget.limits.seconds) from None
+            return timed_out, False
         except Exception as error:  # a broken server must not end the chat
-            return {"ok": False, "error_code": "TOOL_ERROR", "error": f"{tool} failed ({type(error).__name__})"}
+            return {"ok": False, "error_code": "TOOL_ERROR", "error": f"{tool} failed ({type(error).__name__})"}, False
 
     def _deny(self, run: Run, tool: str, code: str, reason: str) -> dict[str, Any]:
         self._events.emit("policy_decision", run.run_id, tool=tool, decision="deny", reason=reason)

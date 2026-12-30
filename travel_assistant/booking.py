@@ -1,7 +1,8 @@
 """The only code that can enable a write, and the fixed sequence after /approve.
 
-No model is called here. The harness rechecks everything, books once through a
-short-lived server, then reads the store and reports what the store says.
+No model is called here. The harness rechecks everything, books through a
+short-lived server, then reads the store and reports what the store says. An
+uncertain write is settled by recovery.py.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
 
 from . import approval as approvals
-from . import verify
+from . import recovery, verify
 from .budget import LimitReached
 from .config import MCP_ROOT, server_env
 from .dispatch import Dispatcher, Run
@@ -100,7 +101,7 @@ def _problem(
 async def _book(
     pending: approvals.Approval, run: Run, dispatcher: Dispatcher, events: EventLog, open_writer: Any
 ) -> tuple[str, str]:
-    """Call book_flight once. Whatever it says, the store decides what happened."""
+    """Call book_flight. Whatever it says, the store decides what happened."""
     args = {
         "request_id": pending.approval_id,
         "user_id": pending.user_id,
@@ -108,26 +109,43 @@ async def _book(
         "passenger_ids": pending.passenger_ids,
         "fare_inr_per_passenger": pending.fare_inr_per_passenger,
     }
-    result: dict[str, Any] = {"ok": False, "error_code": "NO_SERVER", "error": "booking is not available"}
-    if open_writer is not None:
-        try:
-            async with open_writer() as writer:
-                result = await dispatcher.write(writer, args, run)
-        except LimitReached:
-            raise
-        except Exception as error:  # the server may die after writing, so still look it up
-            if result.get("error_code") == "NO_SERVER":
-                result = {"ok": False, "error_code": "TOOL_ERROR", "error": f"{type(error).__name__}"}
 
-    found = await dispatcher.call("get_booking", {"request_id": pending.approval_id}, run, recheck=True)
+    async def send() -> recovery.Sent:
+        result: dict[str, Any] = {"ok": False, "error_code": "NO_SERVER", "error": "booking is not available"}
+        sent = False
+        if open_writer is not None:
+            try:
+                async with open_writer() as writer:
+                    sent = True
+                    result = await dispatcher.write(writer, args, run)
+            except LimitReached:
+                raise
+            except Exception as error:  # the server may die after writing, so still look it up
+                if result.get("error_code") == "NO_SERVER":
+                    result = {"ok": False, "error_code": "TOOL_ERROR", "error": f"{type(error).__name__}"}
+        return result, sent
+
+    async def look_up() -> dict[str, Any]:
+        return await dispatcher.call("get_booking", {"request_id": pending.approval_id}, run, recheck=True)
+
+    try:
+        result, found, retried = await recovery.settle_write(
+            send, look_up, events, run.run_id, pending.approval_id
+        )
+    except LimitReached as limit:
+        limit.note = f"Request ID {pending.approval_id}."
+        raise
     if not found["ok"]:
-        if found.get("error_code") == "BOOKING_NOT_FOUND":
+        # A second unanswered write could still land, so only a clear answer counts as failed.
+        unsure = retried and recovery.transient(result)
+        if found.get("error_code") == "BOOKING_NOT_FOUND" and not unsure:
             _checked(events, run, ["no record for this request"])
             why = result.get("error_code") or "no record was written"
             return "not_booked", f"The booking failed ({why}). The store has no booking for it."
-        _checked(events, run, ["the store could not be read"])
+        _checked(events, run, ["no record for this request" if unsure else "the store could not be read"])
         return "unknown", (
-            f"I cannot tell whether the booking was made. Do not book again. Request ID {pending.approval_id}."
+            "I cannot tell whether the booking was made. Do not book again until you or support have "
+            f"checked your bookings. Request ID {pending.approval_id}."
         )
     record = found["booking"]
     mismatches = verify.booking(record, pending)

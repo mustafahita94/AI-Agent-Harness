@@ -225,7 +225,10 @@ class Planner:
             f"{kind}:\n" + ("\n".join(_line(item, self._clock.now()) for item in plan.task(kind).records) or "none")
             for kind in _CHOICES
         )
-        costs = ", ".join(_estimate(r) for r in plan.task("estimates").records)
+        # Outside the untrusted block, so only the categories code knows are named.
+        costs = ", ".join(
+            _estimate(r) for r in plan.task("estimates").records if r["category"] in verify.ESTIMATE_CATEGORIES
+        )
         budget = f"₹{plan.budget_inr:,}" if plan.budget_inr else "not given"
         job = (
             "Call submit_draft once. Pick one outbound flight, one return flight, one stay and any "
