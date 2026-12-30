@@ -88,15 +88,13 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((plan.end_date - plan.start_date).days, 2)
             self.assertEqual(plan.origin, "BLR")
             self.assertEqual(plan.candidate.model_dump(), CHOICE)
-            self.assertTrue(answer.startswith("Draft, not verified"))
+            self.assertTrue(answer.startswith("Verified trip"))
             for record_id in ("F102", "F201", "H102", "A101"):
                 self.assertIn(record_id, answer)
             self.assertIn("A101 Beach day package (morning, beach)", answer)
-            # No total: neither candidate's sum appears.
-            for total in ("23,000", "28,000"):
-                self.assertNotIn(total, answer)
             self.assertEqual(len(model.seen), 2)
-            self.assertEqual(self.of(events, "run_finished")[0]["tool_calls"], 5)
+            # Five searches, then four reads to verify the pick.
+            self.assertEqual(self.of(events, "run_finished")[0]["tool_calls"], 9)
             # The chat's own search is left alone.
             self.assertEqual(assistant.state.last_results, [])
             self.assertIsNone(assistant.state.constraints.origin)

@@ -24,6 +24,7 @@ class Limits:
     model_calls: int = 8
     tool_calls: int = 10
     seconds: float = 60
+    replans: int = 0
 
 
 class Budget:

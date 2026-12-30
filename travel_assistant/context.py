@@ -72,8 +72,15 @@ def describe(state: SessionState, clock: Clock) -> str:
     if trip and trip.candidate:
         chosen = trip.candidate
         ids = [chosen.outbound_id, chosen.return_id, chosen.stay_id, *chosen.activity_ids]
+        check = trip.verification
+        if check is None:
+            status = "Trip draft, not verified"
+        elif check.ok:
+            status = f"Trip verified by code, total ₹{check.total_inr:,}"
+        else:
+            status = f"Trip draft that failed the check ({'; '.join(check.violations)})"
         lines.append(
-            f"Trip draft, not verified: {trip.origin} to {trip.destination}, {trip.start_date} to "
+            f"{status}: {trip.origin} to {trip.destination}, {trip.start_date} to "
             f"{trip.end_date}, records {', '.join(i for i in ids if i) or 'none'}"
         )
     return "\n".join(lines)

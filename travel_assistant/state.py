@@ -14,7 +14,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import BaseModel, Field
 
-from .verify import flight_ids
+from .verify import VerificationResult, flight_ids
 
 # Three turns of user message and reply.
 RECENT_MESSAGES = 6
@@ -72,6 +72,10 @@ class TripPlan(BaseModel):
     tasks: list[PlanTask] = Field(default_factory=list)
     candidate: TripCandidate | None = None
     picked_by_harness: list[str] = Field(default_factory=list)
+    # The check of the current candidate, and how many replans it took.
+    verification: VerificationResult | None = None
+    replans: int = 0
+    seeded: str | None = None
 
     def task(self, kind: str) -> PlanTask:
         return next(task for task in self.tasks if task.kind == kind)

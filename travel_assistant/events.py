@@ -26,6 +26,7 @@ EVENTS = {
     "mode_selected",
     "plan_created",
     "task_updated",
+    "replan_started",
 }
 
 _KEY_PATTERN = re.compile(

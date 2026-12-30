@@ -49,6 +49,7 @@ class Assistant:
         preferences: PreferenceStore | None = None,
         limiter: RateLimiter | None = None,
         plan_limits: Limits = PLAN_LIMITS,
+        seed_candidate: str | None = None,
     ) -> None:
         self._model = model
         self._registry = registry.extended(LOCAL_TOOLS)
@@ -62,6 +63,7 @@ class Assistant:
         )
         self._limits = limits
         self._plan_limits = plan_limits
+        self._seed_candidate = seed_candidate
         self._airports = airports
         self._callbacks = callbacks
         self.user_id = user_id
@@ -129,6 +131,7 @@ class Assistant:
             self._preferences.get(self.user_id),
             self._skills,
             run,
+            self._seed_candidate,
         )
 
     async def _ask(
@@ -195,6 +198,7 @@ async def chat(
     clock: Clock | None = None,
     read: Callable[[str], str] = input,
     write: Callable[[str], None] = print,
+    seed_candidate: str | None = None,
 ) -> EventLog:
     prepare_dataset(target=dataset)
     travelers = load_travelers(dataset)
@@ -229,8 +233,11 @@ async def chat(
             # Beside the dataset, so --reset does not forget what was really used.
             RateLimiter(settings.rate_limits, clock, dataset.parent / "model_usage.json"),
             settings.plan_limits,
+            seed_candidate,
         )
         write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
+        if seed_candidate:
+            write(f"Seeded run: trip plans start from the {seed_candidate} candidate.")
         saved = ", ".join(f"{key}={value}" for key, value in preferences.get(user_id).items())
         write(f"Saved preferences: {saved or 'none'}")
         write(f"Skills (loaded when a message needs one): {', '.join(load_skills()) or 'none'}")

@@ -24,7 +24,7 @@ SERVER_ENV_NAMES = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ")
 
 
 # One budget for a whole plan: every step of it shares these.
-PLAN_LIMITS = Limits(model_calls=24, tool_calls=32, seconds=120)
+PLAN_LIMITS = Limits(model_calls=24, tool_calls=32, seconds=120, replans=2)
 
 
 class ConfigError(Exception):
@@ -82,6 +82,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             model_calls=limit("TRAVEL_PLAN_MAX_MODEL_CALLS", PLAN_LIMITS.model_calls),
             tool_calls=limit("TRAVEL_PLAN_MAX_TOOL_CALLS", PLAN_LIMITS.tool_calls),
             seconds=limit("TRAVEL_PLAN_MAX_SECONDS", PLAN_LIMITS.seconds),
+            replans=limit("TRAVEL_PLAN_MAX_REPLANS", PLAN_LIMITS.replans),
         ),
         rate_limits=RateLimits(
             requests_per_minute=limit("TRAVEL_MODEL_REQUESTS_PER_MINUTE", 10),

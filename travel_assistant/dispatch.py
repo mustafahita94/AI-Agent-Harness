@@ -53,12 +53,16 @@ class Dispatcher:
         # Calls run one at a time, in the order proposed, so state updates are predictable.
         self._lock = asyncio.Lock()
 
-    async def call(self, tool: str, args: Mapping[str, Any], run: Run) -> dict[str, Any]:
+    async def call(
+        self, tool: str, args: Mapping[str, Any], run: Run, recheck: bool = False
+    ) -> dict[str, Any]:
+        """`recheck` marks the harness's own verification reads. They repeat by
+        design, so only the repeated-call rule is skipped. Everything else applies."""
         async with self._lock:
-            return await self._call(tool, args, run)
+            return await self._call(tool, args, run, recheck)
 
-    async def _call(self, tool: str, args: Mapping[str, Any], run: Run) -> dict[str, Any]:
-        if run.budget.is_repeat(tool, dict(args)):
+    async def _call(self, tool: str, args: Mapping[str, Any], run: Run, recheck: bool) -> dict[str, Any]:
+        if not recheck and run.budget.is_repeat(tool, dict(args)):
             return self._deny(run, tool, "REPEATED_CALL", "Same call proposed a third time. Use the earlier result.")
         # 1. Resolve and 2. allowlist.
         if tool not in self._registry.found():
