@@ -64,10 +64,14 @@ async def run_react(
         "run_name": name,
         "metadata": metadata,
     }
+    task = asyncio.ensure_future(agent.ainvoke({"messages": messages}, config=config))
     try:
-        state = await asyncio.wait_for(
-            agent.ainvoke({"messages": messages}, config=config), run.budget.remaining_seconds()
-        )
+        # The deadline moves when the gateway waits for a rate limit, so ask again each time.
+        while not task.done():
+            await asyncio.wait({task}, timeout=run.budget.remaining_seconds())
+    finally:
+        task.cancel()
+    try:
+        return task.result()["messages"]
     except TimeoutError:
         raise LimitReached("seconds", run.budget.limits.seconds) from None
-    return state["messages"]

@@ -23,6 +23,7 @@ from .mcp_client import connect
 from .memory import PreferenceStore
 from .model import ModelGateway, Tracing, create_model
 from .policy import airport_aliases
+from .ratelimit import RateLimiter
 from .react import run_react
 from .registry import ToolRegistry, load_allowlist
 from .skills import load_skills
@@ -46,12 +47,13 @@ class Assistant:
         limits: Limits = Limits(),
         callbacks: Sequence[Any] = (),
         preferences: PreferenceStore | None = None,
+        limiter: RateLimiter | None = None,
     ) -> None:
         self._model = model
         self._registry = registry.extended(LOCAL_TOOLS)
         self._clock = clock
         self._events = events
-        self._gateway = ModelGateway(events)
+        self._gateway = ModelGateway(events, limiter)
         self._preferences = preferences or PreferenceStore()
         self._skills = load_skills()
         self._dispatcher = Dispatcher(
@@ -87,7 +89,7 @@ class Assistant:
             self._events.emit("limit_reached", run.run_id, limit=limit.limit, value=limit.value)
             reason = "limit_reached"
             answer = (
-                f"I stopped at the {limit.limit} limit of {limit.value}, so this is partial.\n"
+                f"I stopped at the {limit.limit} limit of {limit.value}, so this is partial. {limit.note}\n"
                 f"{verify.summarize(run.results)}"
             )
         except APIError as error:
@@ -198,6 +200,8 @@ async def chat(
         assistant = Assistant(
             model, registry, clock, events, user_id, airports, settings.react_limits, tracing.callbacks,
             PreferenceStore(dataset / "preferences.json"),
+            # Beside the dataset, so --reset does not forget what was really used.
+            RateLimiter(settings.rate_limits, clock, dataset.parent / "model_usage.json"),
         )
         write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
         try:

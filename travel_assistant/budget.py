@@ -12,8 +12,9 @@ REPEAT_LIMIT = 3
 
 
 class LimitReached(Exception):
-    def __init__(self, limit: str, value: float) -> None:
+    def __init__(self, limit: str, value: float, note: str = "") -> None:
         super().__init__(f"{limit} limit of {value} reached")
+        self.note = note
         self.limit = limit
         self.value = value
 
@@ -36,6 +37,10 @@ class Budget:
 
     def elapsed(self) -> float:
         return self._timer() - self._started
+
+    def exclude(self, seconds: float) -> None:
+        """Time spent waiting for the provider's rate limit does not count."""
+        self._started += seconds
 
     def remaining_seconds(self) -> float:
         left = self.limits.seconds - self.elapsed()

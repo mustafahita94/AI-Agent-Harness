@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .budget import Limits
+from .ratelimit import RateLimits
 
 ROOT = Path(__file__).resolve().parent.parent
 MCP_ROOT = ROOT / "mcp"
@@ -37,6 +38,7 @@ class Settings:
     langsmith_endpoint: str | None
     server_python: str
     react_limits: Limits = Limits()
+    rate_limits: RateLimits = RateLimits()
 
     @property
     def secrets(self) -> list[str]:
@@ -70,6 +72,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             model_calls=limit("TRAVEL_REACT_MAX_MODEL_CALLS", 8),
             tool_calls=limit("TRAVEL_REACT_MAX_TOOL_CALLS", 10),
             seconds=limit("TRAVEL_REACT_MAX_SECONDS", 60),
+        ),
+        rate_limits=RateLimits(
+            requests_per_minute=limit("TRAVEL_MODEL_REQUESTS_PER_MINUTE", 10),
+            tokens_per_minute=limit("TRAVEL_MODEL_TOKENS_PER_MINUTE", 8000),
+            requests_per_day=limit("TRAVEL_MODEL_REQUESTS_PER_DAY", 100),
+            tokens_per_day=limit("TRAVEL_MODEL_TOKENS_PER_DAY", 200_000),
         ),
     )
 

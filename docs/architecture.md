@@ -347,7 +347,7 @@ Two of these exist because of how the servers behave. `get_booking` does not che
 | Seconds | 60 | 120 |
 | Replans | 0 | 2 |
 
-These are demo defaults, not measured production values. Retries and verification reads count too. Waiting for the user's approval does not. The approval step makes no model call and has its own fixed sequence.
+These are demo defaults, not measured production values. Retries and verification reads count too. Waiting for the user's approval does not, and neither does waiting for the provider's rate limit. The approval step makes no model call and has its own fixed sequence.
 
 | Problem | Response | Phase |
 | --- | --- | ---: |
@@ -447,6 +447,7 @@ Redaction applies to Langfuse as well. It receives the case messages, final repl
 | `verification_finished` | 2 | Kind: `grounding`, later `trip` (6) and `booking` (7); result |
 | `state_changed` | 3 | Field, old and new value |
 | `skill_loaded` | 4 | Skill name |
+| `rate_limit_wait` | 4 | Seconds waited and which per-minute limit |
 | `preference_changed` | 4 | Key, saved or forgotten |
 | `mode_selected` | 5 | `react` or `plan_execute` |
 | `plan_created` | 5 | Task kinds |
@@ -470,6 +471,7 @@ Redaction applies to Langfuse as well. It receives the case messages, final repl
 | `MCP_SERVER_PYTHON` | `mcp/.venv/bin/python` | Python that runs the servers |
 | `TRAVEL_REACT_MAX_MODEL_CALLS`, `TRAVEL_REACT_MAX_TOOL_CALLS`, `TRAVEL_REACT_MAX_SECONDS` | 8, 10, 60 | ReAct limits |
 | `TRAVEL_PLAN_MAX_MODEL_CALLS`, `TRAVEL_PLAN_MAX_TOOL_CALLS`, `TRAVEL_PLAN_MAX_SECONDS`, `TRAVEL_PLAN_MAX_REPLANS` | 24, 32, 120, 2 | Plan limits |
+| `TRAVEL_MODEL_REQUESTS_PER_MINUTE`, `TRAVEL_MODEL_TOKENS_PER_MINUTE`, `TRAVEL_MODEL_REQUESTS_PER_DAY`, `TRAVEL_MODEL_TOKENS_PER_DAY` | 10, 8000, 100, 200000 | Provider rate limits. The gateway waits before a call that would pass a per-minute limit and stops at a daily one |
 | `TRAVEL_APPROVAL_TTL_SECONDS` | 300 | Approval expiry |
 | `TRAVEL_FAULT` | unset | Phase 8 tests: `read_timeout_once`, `book_timeout_after_write` |
 
