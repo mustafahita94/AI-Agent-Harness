@@ -68,7 +68,7 @@ class Dispatcher:
         # 3. Validate. A flight search is first filled from the stored constraints.
         given: set[str] = set()
         cleared: set[str] = set()
-        if tool == "search_flights":
+        if tool == "search_flights" and run.mode == "react":
             given = {name for name, value in args.items() if value is not None}
             args, cleared = run.state.search_arguments(args)
         cleaned, problem = policy.validate(tool, args, self._clock.now().date(), self._airports)
@@ -115,7 +115,10 @@ class Dispatcher:
             "tool_finished", run.run_id, tool=tool, seconds=round(run.budget.elapsed() - started, 1), **details
         )
         # 7. State, only from calls that succeeded.
-        if result["ok"]:
+        # A planner's searches leave the chat's own search and list as they were.
+        if run.mode != "react":
+            run.state.note_result(result)
+        elif result["ok"]:
             if tool == "search_flights":
                 changes += run.state.accept_search(cleaned, cleared, given)
             changes += run.state.record_result(tool, result)

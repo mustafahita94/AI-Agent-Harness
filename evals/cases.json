@@ -156,5 +156,20 @@
       ],
       "store": "unchanged"
     }
+  },
+  {
+    "id": "p5-plan",
+    "phase": 5,
+    "messages": [
+      "Plan a three-day Goa trip starting today, one traveler, within ₹25,000 including return flights, two hotel nights, food, activities and local transportation."
+    ],
+    "expect": {
+      "events": [
+        "mode_selected",
+        "plan_created",
+        "task_updated"
+      ],
+      "store": "unchanged"
+    }
   }
 ]

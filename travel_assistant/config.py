@@ -23,6 +23,10 @@ DEFAULT_USER = "U001"
 SERVER_ENV_NAMES = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ")
 
 
+# One budget for a whole plan: every step of it shares these.
+PLAN_LIMITS = Limits(model_calls=24, tool_calls=32, seconds=120)
+
+
 class ConfigError(Exception):
     """A setting is missing or wrong. The message is safe to show."""
 
@@ -38,6 +42,7 @@ class Settings:
     langsmith_endpoint: str | None
     server_python: str
     react_limits: Limits = Limits()
+    plan_limits: Limits = PLAN_LIMITS
     rate_limits: RateLimits = RateLimits()
 
     @property
@@ -72,6 +77,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             model_calls=limit("TRAVEL_REACT_MAX_MODEL_CALLS", 8),
             tool_calls=limit("TRAVEL_REACT_MAX_TOOL_CALLS", 10),
             seconds=limit("TRAVEL_REACT_MAX_SECONDS", 60),
+        ),
+        plan_limits=Limits(
+            model_calls=limit("TRAVEL_PLAN_MAX_MODEL_CALLS", PLAN_LIMITS.model_calls),
+            tool_calls=limit("TRAVEL_PLAN_MAX_TOOL_CALLS", PLAN_LIMITS.tool_calls),
+            seconds=limit("TRAVEL_PLAN_MAX_SECONDS", PLAN_LIMITS.seconds),
         ),
         rate_limits=RateLimits(
             requests_per_minute=limit("TRAVEL_MODEL_REQUESTS_PER_MINUTE", 10),

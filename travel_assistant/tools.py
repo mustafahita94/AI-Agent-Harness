@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from langchain_core.tools import StructuredTool
 
-from .policy import ForgetPreference, LoadSkill, SavePreference, SelectFlight
+from .policy import ForgetPreference, LoadSkill, SavePreference, SelectFlight, TripChoice, TripRequest
 
 
 def _dispatched(**_: object) -> str:
@@ -41,5 +41,13 @@ FORGET_PREFERENCE = _tool(
     "forget_preference", "Delete one saved preference, only when the user asks you to.", ForgetPreference
 )
 LOAD_SKILL = _tool("load_skill", "Load the full text of one skill from the skill list for this turn.", LoadSkill)
+
+# How the planner's two model calls answer. They are read by planner.py and never run.
+SUBMIT_PLAN = _tool(
+    "submit_plan",
+    "Give the trip's fields. Airports are a city or code, start_date is YYYY-MM-DD.",
+    TripRequest,
+)
+SUBMIT_DRAFT = _tool("submit_draft", "Give the IDs picked for the trip.", TripChoice)
 
 LOCAL_TOOLS = (SELECT_FLIGHT, SAVE_PREFERENCE, FORGET_PREFERENCE, LOAD_SKILL)

@@ -40,6 +40,43 @@ class FlightOption(BaseModel):
     policy_id: str
 
 
+# The fixed task kinds of a plan, in the order they run.
+TASK_KINDS = ("outbound_flight", "return_flight", "stay", "estimates", "activities")
+
+
+class PlanTask(BaseModel):
+    kind: str
+    status: str = "pending"
+    result_ids: list[str] = Field(default_factory=list)
+    # The records the tool returned, which the draft picks from.
+    records: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class TripCandidate(BaseModel):
+    outbound_id: str | None = None
+    return_id: str | None = None
+    stay_id: str | None = None
+    activity_ids: list[str] = Field(default_factory=list)
+
+
+class TripPlan(BaseModel):
+    origin: str
+    destination: str
+    start_date: date
+    end_date: date
+    travelers: int = 1
+    budget_inr: int | None = None
+    comfort_level: str = "any"
+    time_of_day: str = "any"
+    trip_theme: str | None = None
+    tasks: list[PlanTask] = Field(default_factory=list)
+    candidate: TripCandidate | None = None
+    picked_by_harness: list[str] = Field(default_factory=list)
+
+    def task(self, kind: str) -> PlanTask:
+        return next(task for task in self.tasks if task.kind == kind)
+
+
 @dataclass(frozen=True)
 class Change:
     field: str
@@ -60,6 +97,8 @@ class SessionState(BaseModel):
     grounded_ids: set[str] = Field(default_factory=set)
     selected_flight_id: str | None = None
     last_booking_ref: str | None = None
+    # The last trip planned in this session.
+    trip: TripPlan | None = None
 
     @property
     def selected(self) -> FlightOption | None:
@@ -93,6 +132,14 @@ class SessionState(BaseModel):
         self.constraints = SearchConstraints.model_validate(after)
         stored = self.constraints.model_dump(mode="json")
         return [Change(name, before[name], stored[name]) for name in SEARCH_FIELDS if before[name] != stored[name]]
+
+    def note_result(self, result: Mapping[str, Any]) -> None:
+        """Remember the flights of a planner search without touching the chat's search."""
+        if not result.get("ok"):
+            return
+        self.grounded_ids |= flight_ids(str(result))
+        options = [FlightOption.model_validate(item) for item in result.get("flights") or []]
+        self.seen_flights.update({option.id: option for option in options})
 
     def record_result(self, tool: str, result: Mapping[str, Any]) -> list[Change]:
         """Remember what a successful tool call returned."""

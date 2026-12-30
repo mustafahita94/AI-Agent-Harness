@@ -212,7 +212,39 @@ class DestinationEstimates(_Window):
     pass
 
 
+class TripRequest(_Args):
+    """The fields of a trip plan, as the model reads them from the request."""
+
+    origin: str | None = None
+    destination: str | None = None
+    start_date: str | None = None
+    travelers: int = Field(default=1, ge=1)
+    budget_inr: int | None = Field(default=None, ge=1)
+    comfort_level: Literal["any", "basic", "comfortable"] = "any"
+    time_of_day: TimeOfDay = "any"
+    trip_theme: str | None = Field(default=None, max_length=40)
+
+    _airports = field_validator("origin", "destination")(_airport)
+    _dates = field_validator("start_date")(_day)
+
+    @model_validator(mode="after")
+    def _different(self) -> "TripRequest":
+        if self.origin and self.origin == self.destination:
+            raise ValueError("origin and destination must be different")
+        return self
+
+
+class TripChoice(_Args):
+    """The records the model picks for a draft."""
+
+    outbound_id: str | None = None
+    return_id: str | None = None
+    stay_id: str | None = None
+    activity_ids: list[str] = Field(default_factory=list)
+
+
 MODELS: dict[str, type[_Args]] = {
+    "submit_plan": TripRequest,
     "search_flights": SearchFlights,
     "get_flight_details": FlightDetails,
     "get_booking": GetBooking,

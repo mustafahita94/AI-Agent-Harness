@@ -23,6 +23,9 @@ EVENTS = {
     "preference_changed",
     "skill_loaded",
     "rate_limit_wait",
+    "mode_selected",
+    "plan_created",
+    "task_updated",
 }
 
 _KEY_PATTERN = re.compile(

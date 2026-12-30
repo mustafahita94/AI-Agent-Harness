@@ -161,7 +161,7 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await assistant.turn("hello"), "Hi")
         self.assertEqual(
             [r["event"] for r in events.records],
-            ["run_started", "clock_read", "model_called", "verification_finished", "run_finished"],
+            ["run_started", "clock_read", "mode_selected", "model_called", "verification_finished", "run_finished"],
         )
         self.assertEqual(len({r["run_id"] for r in events.records}), 1)
 

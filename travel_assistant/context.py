@@ -68,6 +68,14 @@ def describe(state: SessionState, clock: Clock) -> str:
         *[f"{number}. {flight(option)}" for number, option in enumerate(state.last_results, 1)],
         "Selected flight: " + (flight(state.selected) if state.selected else "none"),
     ]
+    trip = state.trip
+    if trip and trip.candidate:
+        chosen = trip.candidate
+        ids = [chosen.outbound_id, chosen.return_id, chosen.stay_id, *chosen.activity_ids]
+        lines.append(
+            f"Trip draft, not verified: {trip.origin} to {trip.destination}, {trip.start_date} to "
+            f"{trip.end_date}, records {', '.join(i for i in ids if i) or 'none'}"
+        )
     return "\n".join(lines)
 
 

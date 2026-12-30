@@ -13,10 +13,10 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
 from openai import APIConnectionError, APIError, APIStatusError
 
-from . import context, verify
+from . import context, planner, router, verify
 from .budget import Budget, LimitReached, Limits
 from .clock import Clock
-from .config import RUNTIME_DATASET, Settings, check_user, load_travelers, prepare_dataset
+from .config import PLAN_LIMITS, RUNTIME_DATASET, Settings, check_user, load_travelers, prepare_dataset
 from .dispatch import Dispatcher, Run
 from .events import EventLog, Redactor
 from .mcp_client import connect
@@ -30,7 +30,7 @@ from .skills import load_skills
 from .state import SessionState
 from .tools import LOCAL_TOOLS
 
-MODE = "react"
+MODE = router.REACT
 
 
 class Assistant:
@@ -48,6 +48,7 @@ class Assistant:
         callbacks: Sequence[Any] = (),
         preferences: PreferenceStore | None = None,
         limiter: RateLimiter | None = None,
+        plan_limits: Limits = PLAN_LIMITS,
     ) -> None:
         self._model = model
         self._registry = registry.extended(LOCAL_TOOLS)
@@ -60,6 +61,8 @@ class Assistant:
             self._registry, clock, events, airports, self._preferences, self._skills
         )
         self._limits = limits
+        self._plan_limits = plan_limits
+        self._airports = airports
         self._callbacks = callbacks
         self.user_id = user_id
         self.session_id = str(uuid4())
@@ -67,31 +70,40 @@ class Assistant:
 
     async def turn(self, message: str) -> str:
         run_id = uuid4()
-        run = Run(str(run_id), self.user_id, Budget(self._limits), MODE, self.state, message=message)
+        mode = router.mode_for(message)
+        limits = self._plan_limits if mode == router.PLAN_EXECUTE else self._limits
+        run = Run(str(run_id), self.user_id, Budget(limits), mode, self.state, message=message)
         self._events.emit("run_started", run.run_id, session=self.session_id[:8], user=self.user_id)
         self._events.emit("clock_read", run.run_id, now=self._clock.now().isoformat())
-        messages = context.build(
-            self._clock,
-            self._registry.names(MODE),
-            message,
-            self.state,
-            self._preferences.get(self.user_id),
-            self._skills,
-        )
+        self._events.emit("mode_selected", run.run_id, mode=mode)
         reason = "answered"
+        trip: planner.Planner | None = None
         try:
-            answer, messages = await self._ask(messages, run, run_id)
-            if not answer:
-                reason, answer = "empty_reply", "The model sent an empty reply. Please try again."
+            if mode == router.PLAN_EXECUTE:
+                trip = self._planner(run)
+                metadata = {"session_id": self.session_id, "user_id": self.user_id, "turn_id": run.run_id}
+                answer = await trip.answer(message, self._callbacks, metadata)
             else:
-                reason, answer = await self._ground(answer, messages, message, run)
+                messages = context.build(
+                    self._clock,
+                    self._registry.names(MODE),
+                    message,
+                    self.state,
+                    self._preferences.get(self.user_id),
+                    self._skills,
+                )
+                answer, messages = await self._ask(messages, run, run_id)
+                if not answer:
+                    reason, answer = "empty_reply", "The model sent an empty reply. Please try again."
+                else:
+                    reason, answer = await self._ground(answer, messages, message, run)
         except LimitReached as limit:
             self._events.emit("limit_reached", run.run_id, limit=limit.limit, value=limit.value)
             reason = "limit_reached"
-            answer = (
-                f"I stopped at the {limit.limit} limit of {limit.value}, so this is partial. {limit.note}\n"
-                f"{verify.summarize(run.results)}"
+            found = (
+                planner.partial(trip.plan, run, self._clock.now()) if trip else verify.summarize(run.results)
             )
+            answer = f"I stopped at the {limit.limit} limit of {limit.value}, so this is partial. {limit.note}\n{found}"
         except APIError as error:
             reason, answer = "model_error", explain(error)
         if reason != "model_error":
@@ -105,6 +117,19 @@ class Assistant:
             seconds=round(run.budget.elapsed(), 1),
         )
         return answer
+
+    def _planner(self, run: Run) -> planner.Planner:
+        return planner.Planner(
+            self._model,
+            self._gateway,
+            self._dispatcher,
+            self._events,
+            self._clock,
+            self._airports,
+            self._preferences.get(self.user_id),
+            self._skills,
+            run,
+        )
 
     async def _ask(
         self, messages: list[BaseMessage], run: Run, trace_id: UUID, name: str = "travel-turn"
@@ -203,6 +228,7 @@ async def chat(
             preferences,
             # Beside the dataset, so --reset does not forget what was really used.
             RateLimiter(settings.rate_limits, clock, dataset.parent / "model_usage.json"),
+            settings.plan_limits,
         )
         write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
         saved = ", ".join(f"{key}={value}" for key, value in preferences.get(user_id).items())

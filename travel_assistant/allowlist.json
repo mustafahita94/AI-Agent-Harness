@@ -13,5 +13,15 @@
       "load_skill"
     ],
     "ask": []
+  },
+  "plan_execute": {
+    "allow": [
+      "search_flights",
+      "get_flight_details",
+      "search_hotels",
+      "search_activities",
+      "get_destination_estimates"
+    ],
+    "ask": []
   }
 }
