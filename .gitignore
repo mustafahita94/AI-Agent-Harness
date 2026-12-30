@@ -7,3 +7,6 @@
 __pycache__/
 *.py[cod]
 .DS_Store
+
+# Working copy of the mock data
+runtime/

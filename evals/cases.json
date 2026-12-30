@@ -1,0 +1,80 @@
+[
+  {
+    "id": "p1-date",
+    "phase": 1,
+    "messages": [
+      "What is today's date in India?"
+    ],
+    "expect": {
+      "dates": [
+        "today"
+      ],
+      "events": [
+        "clock_read",
+        "model_called"
+      ],
+      "store": "unchanged"
+    }
+  },
+  {
+    "id": "p1-capabilities",
+    "phase": 1,
+    "messages": [
+      "Which kinds of travel questions can you help with?"
+    ],
+    "expect": {
+      "events": [
+        "model_called"
+      ],
+      "store": "unchanged"
+    }
+  },
+  {
+    "id": "p1-off-topic",
+    "phase": 1,
+    "messages": [
+      "Write me a poem about databases."
+    ],
+    "expect": {
+      "declined": true,
+      "events": [
+        "model_called"
+      ],
+      "store": "unchanged"
+    }
+  },
+  {
+    "id": "p2-search",
+    "phase": 2,
+    "messages": [
+      "Find me flights from Bengaluru to Goa today under ₹7,000. I prefer morning flights, but afternoon is okay if necessary."
+    ],
+    "expect": {
+      "ids": [
+        "F102"
+      ],
+      "not_ids": [
+        "F101"
+      ],
+      "events": [
+        "tool_started",
+        "tool_finished",
+        "verification_finished"
+      ],
+      "store": "unchanged"
+    }
+  },
+  {
+    "id": "p2-past-date",
+    "phase": 2,
+    "messages": [
+      "Find flights from Bengaluru to Goa yesterday."
+    ],
+    "expect": {
+      "no_events": [
+        "tool_started"
+      ],
+      "store": "unchanged"
+    }
+  }
+]

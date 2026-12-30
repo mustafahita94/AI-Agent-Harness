@@ -1,0 +1,196 @@
+"""The chat loop. One ReAct run per message, no memory between messages."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import BaseMessage, HumanMessage
+from openai import APIConnectionError, APIError, APIStatusError
+
+from . import context, verify
+from .budget import Budget, LimitReached, Limits
+from .clock import Clock
+from .config import RUNTIME_DATASET, Settings, check_user, load_travelers, prepare_dataset
+from .dispatch import Dispatcher, Run
+from .events import EventLog, Redactor
+from .mcp_client import connect
+from .model import ModelGateway, Tracing, create_model
+from .policy import airport_aliases
+from .react import run_react
+from .registry import ToolRegistry, load_allowlist
+
+MODE = "react"
+
+
+class Assistant:
+    """Handles one message at a time for one user and one session."""
+
+    def __init__(
+        self,
+        model: BaseChatModel,
+        registry: ToolRegistry,
+        clock: Clock,
+        events: EventLog,
+        user_id: str,
+        airports: dict[str, str],
+        limits: Limits = Limits(),
+        callbacks: Sequence[Any] = (),
+    ) -> None:
+        self._model = model
+        self._registry = registry
+        self._clock = clock
+        self._events = events
+        self._gateway = ModelGateway(events)
+        self._dispatcher = Dispatcher(registry, clock, events, airports)
+        self._limits = limits
+        self._callbacks = callbacks
+        self.user_id = user_id
+        self.session_id = str(uuid4())
+
+    async def turn(self, message: str) -> str:
+        run_id = uuid4()
+        run = Run(str(run_id), self.user_id, Budget(self._limits), MODE)
+        self._events.emit("run_started", run.run_id, session=self.session_id[:8], user=self.user_id)
+        self._events.emit("clock_read", run.run_id, now=self._clock.now().isoformat())
+        messages = context.build(self._clock, self._registry.names(MODE), message)
+        reason = "answered"
+        try:
+            answer, messages = await self._ask(messages, run, run_id)
+            if not answer:
+                reason, answer = "empty_reply", "The model sent an empty reply. Please try again."
+            else:
+                reason, answer = await self._ground(answer, messages, message, run)
+        except LimitReached as limit:
+            self._events.emit("limit_reached", run.run_id, limit=limit.limit, value=limit.value)
+            reason = "limit_reached"
+            answer = (
+                f"I stopped at the {limit.limit} limit of {limit.value}, so this is partial.\n"
+                f"{verify.summarize(run.results)}"
+            )
+        except APIError as error:
+            reason, answer = "model_error", explain(error)
+        self._events.emit(
+            "run_finished",
+            run.run_id,
+            reason=reason,
+            model_calls=run.budget.model_calls,
+            tool_calls=run.budget.tool_calls,
+            seconds=round(run.budget.elapsed(), 1),
+        )
+        return answer
+
+    async def _ask(
+        self, messages: list[BaseMessage], run: Run, trace_id: UUID, name: str = "travel-turn"
+    ) -> tuple[str, list[BaseMessage]]:
+        messages = await run_react(
+            self._model,
+            self._registry.tools(MODE),
+            messages,
+            self._gateway,
+            self._dispatcher,
+            run,
+            self._callbacks,
+            trace_id,
+            {"session_id": self.session_id, "user_id": self.user_id, "turn_id": run.run_id},
+            name,
+        )
+        return str(messages[-1].text).strip(), messages
+
+    async def _ground(
+        self, answer: str, messages: list[BaseMessage], message: str, run: Run
+    ) -> tuple[str, str]:
+        """Check the flight IDs in the answer, with one correction attempt."""
+        unknown = verify.ungrounded_ids(answer, run.results, message)
+        self._report_grounding(run, unknown)
+        if not unknown:
+            return "answered", answer
+        correction = HumanMessage(
+            f"Your answer mentioned {', '.join(unknown)}, which no tool returned. "
+            "Answer again using only tool results."
+        )
+        answer, _ = await self._ask([*messages, correction], run, uuid4(), "travel-correction")
+        unknown = verify.ungrounded_ids(answer, run.results, message)
+        self._report_grounding(run, unknown)
+        if answer and not unknown:
+            return "answered", answer
+        return "ungrounded", f"I could not give a reliable answer. The tools returned:\n{verify.summarize(run.results)}"
+
+    def _report_grounding(self, run: Run, unknown: list[str]) -> None:
+        details = {"unknown_ids": unknown} if unknown else {}
+        self._events.emit(
+            "verification_finished", run.run_id, kind="grounding", result="fail" if unknown else "pass", **details
+        )
+
+
+def explain(error: APIError) -> str:
+    """A plain message for a failed model call. Never shows the raw error."""
+    if isinstance(error, APIStatusError):
+        if error.status_code in (401, 403):
+            return "The model provider refused the key. Check OPENAI_API_KEY in .env."
+        if error.status_code == 429:
+            return "The model provider's rate limit was reached. Wait a minute and try again."
+        return f"The model provider returned an error ({error.status_code}). Please try again."
+    if isinstance(error, APIConnectionError):
+        return "The model provider could not be reached in time. Check your connection."
+    return "The model call failed. Please try again."
+
+
+async def chat(
+    settings: Settings,
+    user_id: str,
+    dataset: Path = RUNTIME_DATASET,
+    model: BaseChatModel | None = None,
+    clock: Clock | None = None,
+    read: Callable[[str], str] = input,
+    write: Callable[[str], None] = print,
+) -> EventLog:
+    prepare_dataset(target=dataset)
+    travelers = load_travelers(dataset)
+    check_user(user_id, travelers)
+    model = model or create_model(settings)
+    clock = clock or Clock()
+    names = [item["display_name"] for item in travelers["users"] + travelers["passengers"]]
+    redactor = Redactor(settings.secrets, names)
+    events = EventLog(clock, redactor, write)
+    # Tracing goes only through the redacting client below, never LangChain's own.
+    os.environ["LANGSMITH_TRACING"] = "false"
+    tracing = Tracing(settings, redactor)
+
+    write("Starting the travel tools ...")
+    async with connect(settings.server_python, dataset) as tools:
+        registry = ToolRegistry(tools, load_allowlist())
+        events.emit(
+            "tools_discovered",
+            "startup",
+            found=len(registry.found()),
+            allowed=len(registry.names(MODE)),
+            allowed_names=registry.names(MODE),
+            not_allowed=[n for n in registry.found() if n not in registry.names(MODE)],
+        )
+        if not settings.tracing:
+            write("LangSmith tracing is off.")
+        airports = airport_aliases(json.loads((dataset / "airports.json").read_text(encoding="utf-8")))
+        assistant = Assistant(
+            model, registry, clock, events, user_id, airports, settings.react_limits, tracing.callbacks
+        )
+        write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
+        try:
+            while True:
+                try:
+                    message = read("\nYou: ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    break
+                if message == "/quit":
+                    break
+                if message:
+                    write(f"\nAssistant: {await assistant.turn(message)}")
+        finally:
+            tracing.flush()
+    write("Goodbye.")
+    return events

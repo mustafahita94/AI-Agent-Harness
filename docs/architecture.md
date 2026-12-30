@@ -323,7 +323,7 @@ Two of these exist because of how the servers behave. `get_booking` does not che
 
 | Check | Phase | How |
 | --- | --- | --- |
-| Grounding | 2 | Every flight ID in the reply appears in this session's tool results. One correction attempt, then the harness prints the tool results itself. |
+| Grounding | 2 | Every flight ID in the reply appears in this session's tool results, or in the user's own message. One correction attempt, then the harness prints the tool results itself. |
 | Trip | 6 | Re-read source records: `get_flight_details` for both flights, `search_hotels` with `refresh=true`, `get_destination_estimates`. Then check dates, two nights, required categories, guests and total against the budget. |
 | Booking | 7 | `get_booking` by request ID. User, flight, passengers, fare and `confirmed` status must match the approval. |
 
