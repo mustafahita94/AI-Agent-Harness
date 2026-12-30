@@ -20,10 +20,12 @@ from .config import RUNTIME_DATASET, Settings, check_user, load_travelers, prepa
 from .dispatch import Dispatcher, Run
 from .events import EventLog, Redactor
 from .mcp_client import connect
+from .memory import PreferenceStore
 from .model import ModelGateway, Tracing, create_model
 from .policy import airport_aliases
 from .react import run_react
 from .registry import ToolRegistry, load_allowlist
+from .skills import load_skills
 from .state import SessionState
 from .tools import LOCAL_TOOLS
 
@@ -43,13 +45,18 @@ class Assistant:
         airports: dict[str, str],
         limits: Limits = Limits(),
         callbacks: Sequence[Any] = (),
+        preferences: PreferenceStore | None = None,
     ) -> None:
         self._model = model
         self._registry = registry.extended(LOCAL_TOOLS)
         self._clock = clock
         self._events = events
         self._gateway = ModelGateway(events)
-        self._dispatcher = Dispatcher(self._registry, clock, events, airports)
+        self._preferences = preferences or PreferenceStore()
+        self._skills = load_skills()
+        self._dispatcher = Dispatcher(
+            self._registry, clock, events, airports, self._preferences, self._skills
+        )
         self._limits = limits
         self._callbacks = callbacks
         self.user_id = user_id
@@ -58,10 +65,17 @@ class Assistant:
 
     async def turn(self, message: str) -> str:
         run_id = uuid4()
-        run = Run(str(run_id), self.user_id, Budget(self._limits), MODE, self.state)
+        run = Run(str(run_id), self.user_id, Budget(self._limits), MODE, self.state, message=message)
         self._events.emit("run_started", run.run_id, session=self.session_id[:8], user=self.user_id)
         self._events.emit("clock_read", run.run_id, now=self._clock.now().isoformat())
-        messages = context.build(self._clock, self._registry.names(MODE), message, self.state)
+        messages = context.build(
+            self._clock,
+            self._registry.names(MODE),
+            message,
+            self.state,
+            self._preferences.get(self.user_id),
+            self._skills,
+        )
         reason = "answered"
         try:
             answer, messages = await self._ask(messages, run, run_id)
@@ -182,7 +196,8 @@ async def chat(
             write("LangSmith tracing is off.")
         airports = airport_aliases(json.loads((dataset / "airports.json").read_text(encoding="utf-8")))
         assistant = Assistant(
-            model, registry, clock, events, user_id, airports, settings.react_limits, tracing.callbacks
+            model, registry, clock, events, user_id, airports, settings.react_limits, tracing.callbacks,
+            PreferenceStore(dataset / "preferences.json"),
         )
         write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
         try:

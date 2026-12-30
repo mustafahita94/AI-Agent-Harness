@@ -12,7 +12,9 @@ from . import policy
 from .budget import Budget, LimitReached
 from .clock import Clock
 from .events import EventLog
+from .memory import PreferenceStore
 from .registry import ToolRegistry
+from .skills import Skill
 from .state import Change, SessionState
 
 
@@ -26,6 +28,10 @@ class Run:
     mode: str = "react"
     state: SessionState = field(default_factory=SessionState)
     results: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    # The user's own words, which decide whether a preference may change.
+    message: str = ""
+    # The one skill loaded in this turn.
+    skill: Skill | None = None
 
 
 class Dispatcher:
@@ -35,11 +41,15 @@ class Dispatcher:
         clock: Clock,
         events: EventLog,
         airports: Mapping[str, str],
+        preferences: PreferenceStore,
+        skills: Mapping[str, Skill],
     ) -> None:
         self._registry = registry
         self._clock = clock
         self._events = events
         self._airports = airports
+        self._preferences = preferences
+        self._skills = skills
         # Calls run one at a time, in the order proposed, so state updates are predictable.
         self._lock = asyncio.Lock()
 
@@ -68,6 +78,11 @@ class Dispatcher:
         decision = policy.decide(tool, run.mode, self._registry.allowlist)
         if decision.action != "allow":
             return self._deny(run, tool, "NOT_ALLOWED", decision.reason)
+        if tool in ("save_preference", "forget_preference"):
+            saved = self._preferences.get(run.user_id)
+            refusal = policy.unrequested(tool, cleaned, run.message, self._airports, saved)
+            if refusal:
+                return self._deny(run, tool, "NOT_REQUESTED", refusal)
         self._events.emit("policy_decision", run.run_id, tool=tool, decision="allow", reason=decision.reason)
         # 5. Execute, inside the budget. 6. Trace.
         run.budget.use_tool_call()
@@ -79,6 +94,12 @@ class Dispatcher:
             result, changes = run.state.select(**cleaned)
             if result["ok"]:
                 self._mark_departed([result["flight"]])
+        elif tool == "save_preference":
+            result = self._save(run, **cleaned)
+        elif tool == "forget_preference":
+            result = self._forget(run, **cleaned)
+        elif tool == "load_skill":
+            result = self._load(run, **cleaned)
         else:
             result = await self._execute(tool, cleaned, run)
         details = {"ok": result["ok"]}
@@ -102,6 +123,26 @@ class Dispatcher:
             self._events.emit("state_changed", run.run_id, field=change.field, old=change.old, new=change.new)
         run.results.append((tool, result))
         return result
+
+    def _save(self, run: Run, key: str, value: str) -> dict[str, Any]:
+        self._preferences.save(run.user_id, key, value)
+        self._events.emit("preference_changed", run.run_id, key=key, action="saved")
+        return {"ok": True, "saved": {key: value}}
+
+    def _forget(self, run: Run, key: str) -> dict[str, Any]:
+        removed = self._preferences.forget(run.user_id, key)
+        if removed:
+            self._events.emit("preference_changed", run.run_id, key=key, action="forgotten")
+        return {"ok": True, "forgotten": key, "was_saved": removed}
+
+    def _load(self, run: Run, name: str) -> dict[str, Any]:
+        skill = self._skills.get(name)
+        if skill is None:
+            return {"ok": False, "error_code": "UNKNOWN_SKILL", "error": f"There is no skill called {name}"}
+        run.skill = skill
+        self._events.emit("skill_loaded", run.run_id, skill=name)
+        # The text goes into the instructions, not into this untrusted result.
+        return {"ok": True, "loaded": name}
 
     async def _execute(self, tool: str, args: dict[str, Any], run: Run) -> dict[str, Any]:
         """Call the MCP server inside the remaining time."""

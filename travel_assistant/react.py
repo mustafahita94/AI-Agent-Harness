@@ -29,6 +29,8 @@ class _Harness(AgentMiddleware):
         self._run = run
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        if self._run.skill:
+            request = request.override(messages=context.with_skill(request.messages, self._run.skill))
         return await self._gateway.call(request, handler, self._run)
 
     async def awrap_tool_call(self, request: Any, handler: Any) -> ToolMessage:

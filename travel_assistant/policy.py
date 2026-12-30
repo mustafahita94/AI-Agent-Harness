@@ -91,6 +91,75 @@ class SelectFlight(_Args):
         return self
 
 
+PreferenceKey = Literal["home_airport", "trip_theme", "comfort_level", "time_of_day"]
+
+
+class SavePreference(_Args):
+    key: PreferenceKey
+    value: str
+
+    @model_validator(mode="after")
+    def _value(self, info: ValidationInfo) -> "SavePreference":
+        value = " ".join(self.value.split())
+        if self.key == "home_airport":
+            self.value = _airport(value, info)
+            return self
+        value = value.lower()
+        if self.key == "comfort_level" and value not in ("basic", "comfortable"):
+            raise ValueError("comfort_level is basic or comfortable")
+        if self.key == "time_of_day" and value not in ("morning", "afternoon", "evening"):
+            raise ValueError("time_of_day is morning, afternoon or evening")
+        # The value returns to the model in later sessions, so keep it short and plain.
+        if self.key == "trip_theme" and not re.fullmatch(r"[a-z][a-z -]{0,39}", value):
+            raise ValueError("trip_theme is a few plain words, such as beach")
+        self.value = value
+        return self
+
+
+class ForgetPreference(_Args):
+    key: PreferenceKey
+
+
+class LoadSkill(_Args):
+    name: str
+
+
+_SAVE_REQUEST = re.compile(r"\b(remember|save|store|keep in mind|note that|from now on)\b", re.IGNORECASE)
+_FORGET_REQUEST = re.compile(r"\b(forget|remove|delete|clear|erase|stop remembering)\b", re.IGNORECASE)
+_REFUSED = re.compile(r"\b(don't|do not|never)\s+(remember|save|store|forget|remove|delete)\b", re.IGNORECASE)
+_KEY_WORDS = {
+    "home_airport": ("home", "airport"),
+    "trip_theme": ("theme", "holiday", "trip"),
+    "comfort_level": ("comfort", "hotel"),
+    "time_of_day": ("time", "morning", "afternoon", "evening"),
+}
+
+
+def _says(message: str, word: str) -> bool:
+    return re.search(rf"\b{re.escape(word)}", message, re.IGNORECASE) is not None
+
+
+def unrequested(
+    tool: str, args: Mapping[str, Any], message: str, airports: Mapping[str, str], saved: Mapping[str, str]
+) -> str:
+    """Why the user's current message did not ask for this save or forget, or ""."""
+    message = message.replace("\u2019", "'")
+    request = _SAVE_REQUEST if tool == "save_preference" else _FORGET_REQUEST
+    if not request.search(message) or _REFUSED.search(message):
+        verb = "remember" if tool == "save_preference" else "forget"
+        return f"the user did not ask to {verb} anything in this message"
+    key = args["key"]
+    if tool == "save_preference":
+        value = args["value"]
+        if key == "home_airport":
+            named = any(_says(message, name) for name, code in airports.items() if code == value)
+        else:
+            named = all(_says(message, word) for word in value.split())
+        return "" if named else f"the user's message does not mention {value}"
+    words = [*_KEY_WORDS[key], "preference", "everything", *saved.get(key, "").split()]
+    return "" if any(_says(message, word) for word in words) else f"the user did not ask to forget {key}"
+
+
 class GetBooking(_Args):
     reference: str | None = None
     request_id: str | None = None
@@ -148,6 +217,9 @@ MODELS: dict[str, type[_Args]] = {
     "get_flight_details": FlightDetails,
     "get_booking": GetBooking,
     "select_flight": SelectFlight,
+    "save_preference": SavePreference,
+    "forget_preference": ForgetPreference,
+    "load_skill": LoadSkill,
     "search_hotels": SearchHotels,
     "search_activities": SearchActivities,
     "get_destination_estimates": DestinationEstimates,

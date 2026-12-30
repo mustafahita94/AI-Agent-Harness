@@ -7,7 +7,10 @@
       "search_hotels",
       "search_activities",
       "get_destination_estimates",
-      "select_flight"
+      "select_flight",
+      "save_preference",
+      "forget_preference",
+      "load_skill"
     ],
     "ask": []
   }

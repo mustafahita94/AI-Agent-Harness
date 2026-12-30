@@ -117,5 +117,44 @@
       ],
       "store": "unchanged"
     }
+  },
+  {
+    "id": "p4-remember",
+    "phase": 4,
+    "messages": [
+      "Remember Bengaluru as my home airport and that I prefer beach holidays and comfortable hotels."
+    ],
+    "expect": {
+      "events": [
+        "preference_changed"
+      ],
+      "store": {
+        "preferences": {
+          "U001": {
+            "home_airport": "BLR",
+            "trip_theme": "beach",
+            "comfort_level": "comfortable"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "p4-policy",
+    "phase": 4,
+    "messages": [
+      "Find BLR to GOI flights today under ₹7,000.",
+      "Select the first flight. What is the cancellation policy of that flight?"
+    ],
+    "expect": {
+      "ids": [
+        "F102"
+      ],
+      "events": [
+        "skill_loaded",
+        "tool_finished"
+      ],
+      "store": "unchanged"
+    }
   }
 ]
