@@ -197,13 +197,17 @@ async def chat(
         if not settings.tracing:
             write("LangSmith tracing is off.")
         airports = airport_aliases(json.loads((dataset / "airports.json").read_text(encoding="utf-8")))
+        preferences = PreferenceStore(dataset / "preferences.json")
         assistant = Assistant(
             model, registry, clock, events, user_id, airports, settings.react_limits, tracing.callbacks,
-            PreferenceStore(dataset / "preferences.json"),
+            preferences,
             # Beside the dataset, so --reset does not forget what was really used.
             RateLimiter(settings.rate_limits, clock, dataset.parent / "model_usage.json"),
         )
         write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
+        saved = ", ".join(f"{key}={value}" for key, value in preferences.get(user_id).items())
+        write(f"Saved preferences: {saved or 'none'}")
+        write(f"Skills (loaded when a message needs one): {', '.join(load_skills()) or 'none'}")
         try:
             while True:
                 try:
