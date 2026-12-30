@@ -9,9 +9,9 @@ from typing import Any
 from uuid import UUID
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import AgentMiddleware, ModelResponse
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 from . import context
 from .budget import LimitReached
@@ -29,6 +29,9 @@ class _Harness(AgentMiddleware):
         self._run = run
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        # A booking proposal ends the turn: the harness replies, not the model.
+        if self._run.proposal:
+            return ModelResponse(result=[AIMessage(self._run.proposal)])
         if self._run.skill:
             request = request.override(messages=context.with_skill(request.messages, self._run.skill))
         return await self._gateway.call(request, handler, self._run)

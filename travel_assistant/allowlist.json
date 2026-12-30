@@ -12,7 +12,7 @@
       "forget_preference",
       "load_skill"
     ],
-    "ask": []
+    "ask": ["book_flight"]
   },
   "plan_execute": {
     "allow": [

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
 from openai import APIConnectionError, APIError, APIStatusError
 
-from . import context, planner, router, verify
+from . import approval, booking, context, planner, router, verify
 from .budget import Budget, LimitReached, Limits
 from .clock import Clock
 from .config import PLAN_LIMITS, RUNTIME_DATASET, Settings, check_user, load_travelers, prepare_dataset
@@ -28,9 +29,16 @@ from .react import run_react
 from .registry import ToolRegistry, load_allowlist
 from .skills import load_skills
 from .state import SessionState
-from .tools import LOCAL_TOOLS
+from .tools import BOOK_FLIGHT, LOCAL_TOOLS
 
 MODE = router.REACT
+# A bare confirmation while a booking waits. The harness answers it, so no model
+# can reply as if it had approved anything.
+CONFIRMATION = re.compile(
+    r"\W*(yes|yeah|yep|ok|okay|sure|confirm|confirmed|approve|approved|go ahead|do it|book it)"
+    r"(\W+(please|yes|go ahead|do it|book it))*\W*",
+    re.IGNORECASE,
+)
 
 
 class Assistant:
@@ -50,17 +58,21 @@ class Assistant:
         limiter: RateLimiter | None = None,
         plan_limits: Limits = PLAN_LIMITS,
         seed_candidate: str | None = None,
+        travelers: Callable[[], Any] | None = None,
+        open_writer: Callable[[], Any] | None = None,
+        approval_ttl: int = 300,
     ) -> None:
         self._model = model
-        self._registry = registry.extended(LOCAL_TOOLS)
+        self._registry = registry.masked(BOOK_FLIGHT).extended(LOCAL_TOOLS)
         self._clock = clock
         self._events = events
         self._gateway = ModelGateway(events, limiter)
         self._preferences = preferences or PreferenceStore()
         self._skills = load_skills()
         self._dispatcher = Dispatcher(
-            self._registry, clock, events, airports, self._preferences, self._skills
+            self._registry, clock, events, airports, self._preferences, self._skills, travelers, approval_ttl
         )
+        self._open_writer = open_writer
         self._limits = limits
         self._plan_limits = plan_limits
         self._seed_candidate = seed_candidate
@@ -71,6 +83,14 @@ class Assistant:
         self.state = SessionState(session_id=self.session_id, user_id=user_id)
 
     async def turn(self, message: str) -> str:
+        if message.strip().lower() in approval.COMMANDS:
+            return await self._command(message.strip().lower())
+        pending = self.state.approval
+        if pending and pending.status == "pending" and CONFIRMATION.fullmatch(message):
+            return (
+                "A chat reply approves nothing, and nothing is booked. "
+                "Type /approve to book or /deny to cancel."
+            )
         run_id = uuid4()
         mode = router.mode_for(message)
         limits = self._plan_limits if mode == router.PLAN_EXECUTE else self._limits
@@ -95,7 +115,9 @@ class Assistant:
                     self._skills,
                 )
                 answer, messages = await self._ask(messages, run, run_id)
-                if not answer:
+                if run.proposal:
+                    reason, answer = "approval_requested", run.proposal
+                elif not answer:
                     reason, answer = "empty_reply", "The model sent an empty reply. Please try again."
                 else:
                     reason, answer = await self._ground(answer, messages, message, run)
@@ -108,8 +130,35 @@ class Assistant:
             answer = f"I stopped at the {limit.limit} limit of {limit.value}, so this is partial. {limit.note}\n{found}"
         except APIError as error:
             reason, answer = "model_error", explain(error)
+        # A proposal made before a failure is still waiting, so still show it.
+        if run.proposal and reason != "approval_requested":
+            reason, answer = "approval_requested", run.proposal
         if reason != "model_error":
             self.state.remember(message, answer)
+        self._finished(run, reason)
+        return answer
+
+    async def _command(self, command: str) -> str:
+        """/approve and /deny are handled by code, with no model call."""
+        run = Run(str(uuid4()), self.user_id, Budget(self._limits), MODE, self.state, message=command)
+        self._events.emit("run_started", run.run_id, session=self.session_id[:8], user=self.user_id)
+        self._events.emit("clock_read", run.run_id, now=self._clock.now().isoformat())
+        try:
+            reason, answer = await booking.handle(
+                command, run, self._dispatcher, self._events, self._open_writer
+            )
+        except LimitReached as limit:
+            self._events.emit("limit_reached", run.run_id, limit=limit.limit, value=limit.value)
+            reason = "limit_reached"
+            answer = (
+                f"I stopped at the {limit.limit} limit. I cannot confirm a booking. "
+                "Check your bookings before trying again."
+            )
+        self.state.remember(command, answer)
+        self._finished(run, reason)
+        return answer
+
+    def _finished(self, run: Run, reason: str) -> None:
         self._events.emit(
             "run_finished",
             run.run_id,
@@ -118,7 +167,6 @@ class Assistant:
             tool_calls=run.budget.tool_calls,
             seconds=round(run.budget.elapsed(), 1),
         )
-        return answer
 
     def _planner(self, run: Run) -> planner.Planner:
         return planner.Planner(
@@ -234,8 +282,11 @@ async def chat(
             RateLimiter(settings.rate_limits, clock, dataset.parent / "model_usage.json"),
             settings.plan_limits,
             seed_candidate,
+            lambda: load_travelers(dataset),
+            lambda: booking.write_server(settings.server_python, dataset),
+            settings.approval_ttl,
         )
-        write(f"AI Travel Companion, user {user_id}. Type /quit to leave.")
+        write(f"AI Travel Companion, user {user_id}. Type /quit to leave, /approve or /deny to answer a booking.")
         if seed_candidate:
             write(f"Seeded run: trip plans start from the {seed_candidate} candidate.")
         saved = ", ".join(f"{key}={value}" for key, value in preferences.get(user_id).items())

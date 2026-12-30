@@ -14,6 +14,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import BaseModel, Field
 
+from .approval import Approval
 from .verify import VerificationResult, flight_ids
 
 # Three turns of user message and reply.
@@ -101,6 +102,8 @@ class SessionState(BaseModel):
     grounded_ids: set[str] = Field(default_factory=set)
     selected_flight_id: str | None = None
     last_booking_ref: str | None = None
+    # The one booking waiting for /approve or /deny.
+    approval: Approval | None = None
     # The last trip planned in this session.
     trip: TripPlan | None = None
 

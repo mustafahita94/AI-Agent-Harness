@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from . import policy
+from . import approval, policy
 from .budget import Budget, LimitReached
 from .clock import Clock
 from .events import EventLog
@@ -32,6 +32,8 @@ class Run:
     message: str = ""
     # The one skill loaded in this turn.
     skill: Skill | None = None
+    # The booking proposal made in this turn. It ends the turn and is the reply.
+    proposal: str = ""
 
 
 class Dispatcher:
@@ -43,6 +45,8 @@ class Dispatcher:
         airports: Mapping[str, str],
         preferences: PreferenceStore,
         skills: Mapping[str, Skill],
+        travelers: Callable[[], Mapping[str, Any]] | None = None,
+        approval_ttl: int = 300,
     ) -> None:
         self._registry = registry
         self._clock = clock
@@ -50,8 +54,91 @@ class Dispatcher:
         self._airports = airports
         self._preferences = preferences
         self._skills = skills
+        self._travelers = travelers
+        self._approval_ttl = approval_ttl
         # Calls run one at a time, in the order proposed, so state updates are predictable.
         self._lock = asyncio.Lock()
+
+    @property
+    def clock(self) -> Clock:
+        return self._clock
+
+    def passengers_of(self, user_id: str) -> list[str]:
+        rows = self._travelers()["passengers"] if self._travelers else []
+        return [row["id"] for row in rows if row["user_id"] == user_id]
+
+    def new_approval(self, run: Run, flight: Mapping[str, Any], passenger_ids: list[str]) -> str:
+        """Store one pending approval, replacing any earlier one, and return the proposal."""
+        pending = approval.create(
+            run.state.session_id,
+            run.user_id,
+            flight["id"],
+            passenger_ids,
+            flight["fare_inr_per_passenger"],
+            self._clock.now(),
+            self._approval_ttl,
+        )
+        run.state.approval = pending
+        self._events.emit(
+            "approval_requested",
+            run.run_id,
+            approval=pending.approval_id,
+            flight=pending.flight_id,
+            price=pending.total_inr,
+            expires=pending.expires_at.isoformat(timespec="seconds"),
+        )
+        departed = datetime.fromisoformat(flight["departure_at"]) < self._clock.now()
+        return approval.describe(pending, dict(flight), departed)
+
+    async def write(self, writer: Any, args: Mapping[str, Any], run: Run) -> dict[str, Any]:
+        """The one booking call, on the short-lived server. Only booking.py uses it,
+        after an approval. It is the same path: allowlist, rules, budget and events."""
+        async with self._lock:
+            tool = "book_flight"
+            if tool not in self._registry.allowlist.get(run.mode, {}).get("ask", []):
+                return self._deny(run, tool, "NOT_ALLOWED", f"{tool} is not allowed")
+            cleaned = policy.BookingWrite.model_validate(dict(args)).model_dump()
+            self._events.emit(
+                "policy_decision", run.run_id, tool=tool, decision="allow", reason="approved by the user"
+            )
+            run.budget.use_tool_call()
+            self._events.emit("tool_started", run.run_id, tool=tool, args=cleaned)
+            started = run.budget.elapsed()
+            try:
+                raw = await asyncio.wait_for(writer.ainvoke(cleaned), run.budget.remaining_seconds())
+                result = policy.parse_result(raw)
+            except TimeoutError:
+                result = {"ok": False, "error_code": "TIMEOUT", "error": "The booking call timed out"}
+            except Exception as error:
+                result = {"ok": False, "error_code": "TOOL_ERROR", "error": f"{tool} failed ({type(error).__name__})"}
+            details = {"ok": result["ok"]}
+            if not result["ok"]:
+                details["error_code"] = result.get("error_code")
+            self._events.emit(
+                "tool_finished", run.run_id, tool=tool, seconds=round(run.budget.elapsed() - started, 1), **details
+            )
+            return result
+
+    async def _propose(self, flight_id: str, run: Run) -> dict[str, Any]:
+        """The "ask" answer: read the fare and seats, store an approval, book nothing."""
+        passengers = self.passengers_of(run.user_id)[:1]
+        if run.proposal:
+            return self._deny(run, "book_flight", "ONE_AT_A_TIME", "A proposal is already waiting")
+        if not passengers:
+            return self._deny(run, "book_flight", "NOT_AVAILABLE", "Booking is not available")
+        details = await self._call("get_flight_details", {"flight_id": flight_id}, run, True)
+        if not details["ok"]:
+            return details
+        flight = details["flight"]
+        if datetime.fromisoformat(flight["departure_at"]).date() < self._clock.now().date():
+            return self._deny(run, "book_flight", "FLIGHT_PAST", f"{flight_id} left on an earlier day")
+        if details.get("remaining_seats", 0) < len(passengers):
+            return self._deny(run, "book_flight", "SOLD_OUT", f"{flight_id} has no seats left")
+        self._events.emit(
+            "policy_decision", run.run_id, tool="book_flight", decision="ask", reason="needs the user's approval"
+        )
+        run.proposal = self.new_approval(run, flight, passengers)
+        return {"ok": True, "status": "awaiting_approval", "booked": False}
 
     async def call(
         self, tool: str, args: Mapping[str, Any], run: Run, recheck: bool = False
@@ -80,6 +167,8 @@ class Dispatcher:
             return self._deny(run, tool, "INVALID_ARGUMENT", problem)
         # 4. Policy.
         decision = policy.decide(tool, run.mode, self._registry.allowlist)
+        if decision.action == "ask" and tool == "book_flight":
+            return await self._propose(cleaned["flight_id"], run)
         if decision.action != "allow":
             return self._deny(run, tool, "NOT_ALLOWED", decision.reason)
         if tool in ("save_preference", "forget_preference"):

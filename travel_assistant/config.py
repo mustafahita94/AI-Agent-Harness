@@ -44,6 +44,7 @@ class Settings:
     react_limits: Limits = Limits()
     plan_limits: Limits = PLAN_LIMITS
     rate_limits: RateLimits = RateLimits()
+    approval_ttl: int = 300
 
     @property
     def secrets(self) -> list[str]:
@@ -84,6 +85,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             seconds=limit("TRAVEL_PLAN_MAX_SECONDS", PLAN_LIMITS.seconds),
             replans=limit("TRAVEL_PLAN_MAX_REPLANS", PLAN_LIMITS.replans),
         ),
+        approval_ttl=limit("TRAVEL_APPROVAL_TTL_SECONDS", 300),
         rate_limits=RateLimits(
             requests_per_minute=limit("TRAVEL_MODEL_REQUESTS_PER_MINUTE", 10),
             tokens_per_minute=limit("TRAVEL_MODEL_TOKENS_PER_MINUTE", 8000),

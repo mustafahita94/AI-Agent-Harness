@@ -60,9 +60,10 @@ class ClockTests(unittest.TestCase):
 
 
 class RegistryTests(unittest.TestCase):
-    def test_allows_only_the_six_read_tools(self):
+    def test_allows_the_read_tools_and_asks_for_booking(self):
         registry = ToolRegistry(map(tool, [*READ_TOOLS, "book_flight"]), load_allowlist())
-        self.assertEqual(set(registry.names("react")), READ_TOOLS)
+        # Phase 7 adds book_flight, under "ask".
+        self.assertEqual(set(registry.names("react")), {*READ_TOOLS, "book_flight"})
         self.assertIn("book_flight", registry.found())
 
     def test_a_new_server_tool_stays_hidden(self):
@@ -180,7 +181,7 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
 
 
 class RealServerTests(unittest.IsolatedAsyncioTestCase):
-    async def test_chat_discovers_seven_tools_and_allows_six(self):
+    async def test_chat_discovers_and_allows_seven_tools(self):
         lines, inputs = [], iter(["hello", "/quit"])
         shell = {"TRAVEL_ALLOW_BOOKING_MUTATIONS": "1"}
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, shell):
@@ -196,8 +197,8 @@ class RealServerTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(json.loads((target / "bookings.json").read_text()), [])
         found = events.records[0]
-        self.assertEqual((found["event"], found["found"], found["allowed"]), ("tools_discovered", 7, 6))
-        self.assertEqual(found["not_allowed"], ["book_flight"])
+        self.assertEqual((found["event"], found["found"], found["allowed"]), ("tools_discovered", 7, 7))
+        self.assertEqual(found["not_allowed"], [])
         self.assertTrue(any("Hello there" in line for line in lines))
 
 

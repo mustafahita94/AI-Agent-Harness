@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from langchain_core.tools import StructuredTool
 
-from .policy import ForgetPreference, LoadSkill, SavePreference, SelectFlight, TripChoice, TripRequest
+from .policy import BookFlight, ForgetPreference, LoadSkill, SavePreference, SelectFlight, TripChoice, TripRequest
 
 
 def _dispatched(**_: object) -> str:
@@ -49,5 +49,12 @@ SUBMIT_PLAN = _tool(
     TripRequest,
 )
 SUBMIT_DRAFT = _tool("submit_draft", "Give the IDs picked for the trip.", TripChoice)
+
+# Replaces the server's book_flight: the model gives the flight and nothing else.
+BOOK_FLIGHT = _tool(
+    "book_flight",
+    "Propose booking one flight. Give the flight_id only. Nothing is booked until the user types /approve.",
+    BookFlight,
+)
 
 LOCAL_TOOLS = (SELECT_FLIGHT, SAVE_PREFERENCE, FORGET_PREFERENCE, LOAD_SKILL)

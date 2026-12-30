@@ -109,6 +109,20 @@ async def read_sources(
     }
 
 
+def booking(record: Mapping[str, Any], approved: Any) -> list[str]:
+    """How a stored booking differs from what was approved. Empty means it matches."""
+    expected = {
+        "request_id": approved.approval_id,
+        "user_id": approved.user_id,
+        "flight_id": approved.flight_id,
+        "passenger_ids": approved.passenger_ids,
+        "fare_inr_per_passenger": approved.fare_inr_per_passenger,
+        "total_inr": approved.total_inr,
+        "status": "confirmed",
+    }
+    return [f"{key} is {record.get(key)}, not {value}" for key, value in expected.items() if record.get(key) != value]
+
+
 def trip(candidate: Any, plan: Any, sources: Mapping[str, Any]) -> VerificationResult:
     """Check one choice of records against the plan's dates, guests and budget."""
     items: list[TripItem] = []

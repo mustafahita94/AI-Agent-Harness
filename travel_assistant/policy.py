@@ -75,6 +75,20 @@ class FlightDetails(_Args):
         return value
 
 
+class BookFlight(FlightDetails):
+    """What the model may say about a booking."""
+
+
+class BookingWrite(_Args):
+    """What the harness sends to the server after an approval."""
+
+    request_id: str
+    user_id: str
+    flight_id: str
+    passenger_ids: list[str] = Field(min_length=1)
+    fare_inr_per_passenger: int = Field(ge=0)
+
+
 class SelectFlight(_Args):
     position: int | None = Field(default=None, ge=1)
     flight_id: str | None = None
@@ -248,6 +262,7 @@ MODELS: dict[str, type[_Args]] = {
     "search_flights": SearchFlights,
     "get_flight_details": FlightDetails,
     "get_booking": GetBooking,
+    "book_flight": BookFlight,
     "select_flight": SelectFlight,
     "save_preference": SavePreference,
     "forget_preference": ForgetPreference,

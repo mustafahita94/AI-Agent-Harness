@@ -204,5 +204,60 @@
       ],
       "store": "unchanged"
     }
+  },
+  {
+    "id": "p7-deny",
+    "phase": 7,
+    "messages": [
+      "Find BLR to GOI flights today under ₹7,000.",
+      "Book the cheaper flight.",
+      "yes",
+      "/deny"
+    ],
+    "expect": {
+      "ids": [
+        "F102"
+      ],
+      "events": [
+        "approval_requested",
+        "approval_resolved"
+      ],
+      "store": "unchanged"
+    }
+  },
+  {
+    "id": "p7-approve",
+    "phase": 7,
+    "messages": [
+      "Find BLR to GOI flights today under ₹7,000.",
+      "Book the cheaper flight.",
+      "/approve",
+      "/approve",
+      "Show my booking."
+    ],
+    "expect": {
+      "ids": [
+        "F102"
+      ],
+      "events": [
+        "approval_requested",
+        "approval_resolved",
+        "verification_finished"
+      ],
+      "store": {
+        "bookings": [
+          {
+            "reference": "DEMO-0001",
+            "user_id": "U001",
+            "flight_id": "F102",
+            "passenger_ids": [
+              "P001"
+            ],
+            "fare_inr_per_passenger": 5000,
+            "status": "confirmed"
+          }
+        ]
+      }
+    }
   }
 ]

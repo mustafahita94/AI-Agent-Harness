@@ -27,6 +27,15 @@ class ToolRegistry:
         """A copy that also holds the harness's own tools. The allowlist still applies."""
         return ToolRegistry([*self._tools.values(), *tools], self._allowlist)
 
+    def masked(self, tool: Any) -> ToolRegistry:
+        """A copy where a discovered tool shows the model the harness's own arguments.
+
+        Nothing is added if no server offers a tool of that name.
+        """
+        if tool.name not in self._tools:
+            return self
+        return ToolRegistry({**self._tools, tool.name: tool}.values(), self._allowlist)
+
     @property
     def allowlist(self) -> dict[str, dict[str, list[str]]]:
         return self._allowlist

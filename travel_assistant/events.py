@@ -27,6 +27,8 @@ EVENTS = {
     "plan_created",
     "task_updated",
     "replan_started",
+    "approval_requested",
+    "approval_resolved",
 }
 
 _KEY_PATTERN = re.compile(
