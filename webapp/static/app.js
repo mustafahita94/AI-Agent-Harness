@@ -124,37 +124,66 @@ function notice(text) {
 
 async function post(path, body) {
   const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? "The server refused the request.");
+  if (!response.ok) {
+    const reason = (await response.json().catch(() => ({}))).error;
+    // Only the server explains itself. Any other failure came from something in between.
+    throw Object.assign(new Error(reason ?? "The server refused the request."), { refused: typeof reason === "string" });
+  }
   return response;
 }
 
-// Sends one request and draws each event as it arrives. Returns the finished turn.
-async function run(path, body, message) {
-  if (busy()) return null;
-  app.live = { message, events: [] };
-  update();
-  let finished = null;
+const QUIET = 5000; // ms without a new event before asking the server how the run is going
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Reads the events of a run as they arrive. Returns how it ended, or null if the reply was lost.
+async function read(path, body, live) {
   try {
     const response = await post(path, body);
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || app.live !== live) return null;
+      live.heard = Date.now();
       const lines = (buffer + value).split("\n");
       buffer = lines.pop();
       for (const line of lines) {
         const item = JSON.parse(line);
-        if (item.type === "event") app.live.events.push(item.event);
-        else if (item.type === "done") finished = item.turn;
-        else notice(item.error);
+        if (item.type === "event") live.events.push(item.event);
+        else return item.type === "done" ? { turn: item.turn } : { error: item.error };
       }
       update();
     }
-    if (!finished) notice("The connection ended before the run finished.");
   } catch (error) {
-    notice(error.message || "The server could not be reached.");
+    return error.refused ? { error: error.message } : null;
   }
+}
+
+// A proxy can lose a reply although the run goes on. So when it goes quiet, look the run up.
+async function follow(live, known) {
+  for (let idle = 0; app.live === live; await pause(1000)) {
+    if (!live.lost && Date.now() - live.heard < QUIET) continue;
+    const state = await fetch("/api/state", { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const id = live.events[0]?.run_id;
+    const turn = state?.turns.findLast((t) => (id ? t.id === id : !known.has(t.id) && t.message === live.message));
+    if (turn) return { turn };
+    // Not running and not kept: it failed. Look three times, because it may only just have started.
+    if (live.lost || live.events.length) idle = state?.busy ? 0 : idle + 1;
+    if (idle >= 3) return { error: state ? "The connection ended before the run finished." : "The server could not be reached." };
+    await pause(2000);
+  }
+}
+
+// Sends one request and draws each event as it arrives. Returns the finished turn.
+async function run(path, body, message) {
+  if (busy()) return null;
+  const known = new Set(turns().map((turn) => turn.id));
+  const live = (app.live = { message, events: [], heard: Date.now(), lost: false });
+  update();
+  const followed = follow(live, known);
+  const direct = read(path, body, live).then((end) => end ?? ((live.lost = true), followed));
+  const { turn: finished = null, error } = await Promise.race([direct, followed]);
+  if (error) notice(error);
   await load().catch(() => notice("The server could not be reached."));
   app.live = null;
   app.run = finished?.id ?? app.run;
