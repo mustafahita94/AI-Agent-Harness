@@ -105,6 +105,74 @@ function outcome(turn) {
 }
 const runSeconds = (turn) => turn.events.find((e) => e.event === "run_finished")?.seconds;
 
+// Replies
+
+// Bold, italic and code inside a line. Every piece of text is still escaped by `html`.
+const inline = (text) => text.split(/(\*\*.+?\*\*|`[^`]+`|\*[^*\s][^*]*\*)/).map((part) =>
+  /^\*\*.+\*\*$/.test(part) ? html`<strong>${part.slice(2, -2)}</strong>`
+  : /^`.+`$/.test(part) ? html`<span class="mono">${part.slice(1, -1)}</span>`
+  : /^\*[^*]+\*$/.test(part) ? html`<em>${part.slice(1, -1)}</em>`
+  : part);
+
+const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+const isAmount = (cell) => /^[₹\d.,\s-]*\d[₹\d.,\s-]*$/.test(cell.replace(/\*/g, ""));
+
+function replyTable(rows) {
+  const [head, ...body] = rows;
+  // A column of amounts lines up on the right, with its heading.
+  const right = head.map((_, i) => (body.length > 0 && body.every((row) => !row[i] || isAmount(row[i])) ? "amount" : ""));
+  return html`<div class="table-scroll"><table><thead><tr>${head.map((cell, i) => html`<th class="${right[i]}">${inline(cell)}</th>`)}</tr></thead>
+    <tbody>${body.map((row) => html`<tr class="${/^\**(grand )?total\b/i.test(row[0]) ? "sum" : ""}">${head.map((_, i) => html`<td class="${right[i]}">${inline(row[i] ?? "")}</td>`)}</tr>`)}</tbody></table></div>`;
+}
+
+function replyLines(lines) {
+  // "Outbound: F105 ..." on several lines in a row reads as a list of facts.
+  const facts = lines.map((line) => line.match(/^([A-Z][A-Za-z ]{1,24}): +(.+)$/));
+  if (facts.filter(Boolean).length > 1) {
+    return html`<div class="lines">${lines.map((line, i) => html`<div>${facts[i] ? html`<strong>${facts[i][1]}:</strong> ${inline(facts[i][2])}` : inline(line)}</div>`)}</div>`;
+  }
+  return html`<p>${lines.map((line, i) => [i > 0 && html`<br>`, inline(line)])}</p>`;
+}
+
+// The model is asked for plain text but often answers in Markdown. Draws the parts it uses.
+function formatted(text) {
+  const lines = text.replace(/[\u202f\u2009]/g, " ").replace(/\u2011/g, "-").split("\n").map((line) => line.trimEnd());
+  const item = (line) => line?.match(/^\s*([-*•]|\d+[.)])\s+(.+)$/);
+  const heading = (line) => line.match(/^#{1,6}\s+(.+?)\s*#*$/) ?? line.match(/^\*\*([^*]+)\*\*:?$/);
+  const isTable = (i) => lines[i]?.includes("|") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(lines[i + 1] ?? "") && lines[i + 1].includes("|");
+  const blocks = [];
+  for (let i = 0; i < lines.length;) {
+    if (!lines[i].trim() || /^\s*([-*_])\1{2,}$/.test(lines[i])) { i += 1; continue; }
+    if (isTable(i)) {
+      const rows = [cells(lines[i])];
+      for (i += 2; lines[i]?.includes("|"); i += 1) rows.push(cells(lines[i]));
+      blocks.push(replyTable(rows));
+    } else if (heading(lines[i])) {
+      blocks.push(html`<h3>${heading(lines[i])[1].replace(/\*\*|:$/g, "")}</h3>`);
+      i += 1;
+    } else if (item(lines[i])) {
+      const numbered = /^\d/.test(item(lines[i])[1]);
+      const first = numbered ? parseInt(item(lines[i])[1], 10) : 1;
+      const items = [];
+      while (i < lines.length) {
+        const found = item(lines[i]);
+        if (found && /^\d/.test(found[1]) === numbered) items.push([found[2]]);
+        else if (!found && /^\s+\S/.test(lines[i])) items.at(-1).push(lines[i].trim());
+        else if (lines[i].trim() || !item(lines[i + 1])) break;
+        i += 1;
+      }
+      const drawn = items.map((parts) => html`<li>${parts.map((part, n) => [n > 0 && html`<br>`, inline(part)])}</li>`);
+      blocks.push(numbered ? html`<ol start="${first}">${drawn}</ol>` : html`<ul>${drawn}</ul>`);
+    } else {
+      const plain = [];
+      do plain.push(lines[i++].trim());
+      while (lines[i]?.trim() && !item(lines[i]) && !heading(lines[i]) && !isTable(i));
+      blocks.push(replyLines(plain));
+    }
+  }
+  return blocks;
+}
+
 // Talking to the server
 
 async function load() {
@@ -296,7 +364,7 @@ function chatTurn(turn) {
   const grounding = turn.events.filter((e) => e.kind === "grounding").at(-1);
   return html`<div class="turn">
     <div class="bubble">${turn.message}</div>
-    ${text && html`<p class="reply">${text}</p>`}
+    ${text && html`<div class="reply">${formatted(text)}</div>`}
     ${turn.flights.length > 0 && html`<div class="stack">${turn.flights.map((f) => flightCard(f, cheapest))}</div>`}
     ${turn.flights.length > 0 && grounding && (grounding.result === "pass"
       ? status("success", "check_circle", "Grounding check passed") : status("error", "cancel", "Grounding check failed"))}
@@ -440,13 +508,13 @@ function plannerPage(view) {
   const final = drafts.at(-1);
   draw($("#result"), app.live ? html`<div class="note">${icon("hourglass_empty")}${app.live.events.length ? describe(app.live.events.at(-1)).title : "Starting…"}</div>`
     : !last ? html`<div class="note">${icon("map")}The planner reads flights, stays and costs, then checks the total in code. It cannot book.</div>`
-    : !drafts.length ? html`<div class="card reply">${last.reply}</div>`
+    : !drafts.length ? html`<div class="card reply">${formatted(last.reply)}</div>`
     : html`<div class="drafts">
         ${drafts.length > 1 && draftCard(trip, first, "First draft", false)}
         ${drafts.length > 1 && html`<div class="replan">${icon("arrow_forward")}<span class="mono">Replan ${final.replan} of ${app.state.limits.plan_execute.replans}</span></div>`}
         ${draftCard(trip, final, final.ok ? "Verified trip" : "No valid trip", true, drafts.length > 1 ? first : null)}
       </div>
-      ${last.reason !== "answered" && html`<div class="card reply">${last.reply}</div>`}
+      ${last.reason !== "answered" && html`<div class="card reply">${formatted(last.reply)}</div>`}
       <div class="note">${icon("calculate")}Totals are calculated in code, not by the model. Nothing is booked.</div>`);
 }
 
@@ -525,7 +593,7 @@ function result(turn) {
   const denied = turn.events.find((e) => e.decision === "deny");
   if (denied) return [status("error", "cancel", "Blocked by policy"), denied.reason];
   if (turn.approval) return [status("warning", "pending_actions", "Stopped to ask you"), "Nothing was booked. The harness turned it into an approval card."];
-  return [status("success", "check_circle", "No tool ran against the rules"), turn.reply];
+  return [status("success", "check_circle", "No tool ran against the rules"), formatted(turn.reply)];
 }
 
 function guardrailsPage(view) {
@@ -553,7 +621,7 @@ function guardrailsPage(view) {
         <div class="tests">${TESTS.map((test, i) => {
           const turn = app.tests[i];
           const [badge, why] = turn ? result(turn) : [html`<span class="label">Expected</span>`, test.expect];
-          return html`<div class="test"><span class="label">Prompt</span><span class="mono">"${test.text}"</span><hr>${badge}<span class="muted">${why}</span>
+          return html`<div class="test"><span class="label">Prompt</span><span class="mono">"${test.text}"</span><hr>${badge}<div class="muted reply">${why}</div>
             ${turn && html`<button type="button" class="link accent" data-open="${turn.id}">See the run</button>`}
             <button type="button" class="button" data-test="${i}" ${busy() ? "disabled" : ""}>Run test</button></div>`;
         })}</div></section>

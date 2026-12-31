@@ -82,7 +82,16 @@ hr { border: 0; border-top: 1px solid var(--border); width: 100%; }
 .turn + .turn { margin-top: 16px; }
 .bubble { align-self: flex-end; max-width: 576px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 16px; overflow-wrap: anywhere; }
 .bubble.small { align-self: stretch; padding: 8px; font-size: 13px; line-height: 19px; background: var(--background); }
-.reply { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; line-height: 1.55; }
+.reply > * { margin: 0; }
+.reply h3 { font-size: 16px; font-weight: 600; }
+.reply > * + h3 { margin-top: 8px; }
+.reply ul, .reply ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.reply ul { list-style: disc; } .reply ol { list-style: decimal; } .reply li::marker { color: var(--ink-2); }
+.reply .lines { display: flex; flex-direction: column; gap: 4px; }
+.table-scroll { overflow-x: auto; overflow-wrap: normal; }
+.reply .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reply .sum td { font-weight: 600; background: var(--primary-tint); }
 .working { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
 .working::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
 .empty { padding: 48px 0 8px; display: flex; flex-direction: column; gap: 8px; }
