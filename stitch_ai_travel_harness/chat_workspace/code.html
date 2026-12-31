@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Workspace — AI Travel Companion</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#F5F8F9',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#E9F2F5',
+        'on-surface': '#10212E',
+        'on-surface-secondary': '#5A6B78',
+        'border': '#DCE5E9',
+        'primary': '#0B5D6B',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D6F6FF',
+        'on-primary-container': '#00363F',
+        'primary-tint': '#F8FDFF',
+        'success': '#1F7A50',
+        'on-success': '#FFFFFF',
+        'success-container': '#C0FFD7',
+        'on-success-container': '#003921',
+        'success-tint': '#F5FFF5',
+        'warning': '#A86608',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEEE0',
+        'on-warning-container': '#492900',
+        'error': '#B83A2E',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690002',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'sidebar': '240px',
+        'inspector': '360px',
+      },
+      fontFamily: {
+        'display': ['"Hanken Grotesk"', 'sans-serif'],
+        'headline': ['"Hanken Grotesk"', 'sans-serif'],
+        'title': ['"Hanken Grotesk"', 'sans-serif'],
+        'body': ['"Hanken Grotesk"', 'sans-serif'],
+        'label': ['"Hanken Grotesk"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Sidebar (240px) -->
+    <aside class="w-sidebar shrink-0 bg-surface border-r border-border flex flex-col justify-between min-h-[1024px] p-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-lg">
+        <div class="pb-md border-b border-border flex flex-col gap-xs">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">flight_takeoff</span>
+            <span class="font-headline text-title-sm text-on-surface">AI Travel Companion</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-secondary">The model proposes. The harness decides.</p>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../chat-workspace/ChatWorkspace.html" aria-current="page" class="flex items-center gap-sm px-md py-sm rounded bg-primary text-on-primary font-label text-label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat_bubble_outline</span>
+            <span>Chat</span>
+          </a>
+          <a href="../trip-planner/TripPlanner.html" class="flex items-center gap-sm px-md py-sm rounded text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-secondary" aria-hidden="true">map</span>
+            <span>Trip planner</span>
+          </a>
+          <a href="../run-inspector/RunInspector.html" class="flex items-center gap-sm px-md py-sm rounded text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-secondary" aria-hidden="true">account_tree</span>
+            <span>Run inspector</span>
+          </a>
+          <a href="../guardrails/Guardrails.html" class="flex items-center gap-sm px-md py-sm rounded text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-secondary" aria-hidden="true">verified_user</span>
+            <span>Guardrails</span>
+          </a>
+        </nav>
+
+        <div class="pt-md border-t border-border flex flex-col gap-sm">
+          <span class="font-label text-label-sm text-on-surface-secondary">Saved preferences</span>
+          <div class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-secondary">Home airport</span>
+              <span class="font-mono text-mono-sm text-on-surface">BLR</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-secondary">Cabin</span>
+              <span class="font-label text-label-sm text-on-surface">Comfortable</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-secondary">Setting</span>
+              <span class="font-label text-label-sm text-on-surface">Beach</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-md border-t border-border flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col">
+            <span class="font-label text-label-md text-on-surface">Asha Rao</span>
+            <span class="font-mono text-mono-sm text-on-surface-secondary">U001</span>
+          </div>
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-surface-subtle border border-border font-label text-label-sm text-on-surface-secondary">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">database</span>
+            <span>Mock data</span>
+          </span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Chat Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-[1024px] bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <header class="bg-surface border-b border-border px-lg py-md flex items-center justify-between">
+        <div class="flex items-center gap-md">
+          <h1 class="font-headline text-headline-md text-on-surface">Chat</h1>
+          <span class="font-mono text-mono-sm text-on-surface-secondary px-sm py-xs rounded-sm bg-surface-subtle border border-border">BLR → GOI · Tue 12 Jan 2027</span>
+        </div>
+        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-border font-label text-label-sm text-success">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">verified</span>
+          <span>Harness active</span>
+        </span>
+      </header>
+
+      <div class="flex-1 p-lg flex flex-col justify-between gap-lg max-w-3xl w-full mx-auto">
+        <div class="flex flex-col gap-md">
+          <!-- User Message -->
+          <div class="flex justify-end">
+            <div class="bg-surface border border-border rounded px-md py-sm max-w-xl">
+              <p class="font-body text-body-md text-on-surface text-pretty">
+                Find me flights from Bengaluru to Goa today under ₹7,000. I prefer morning flights, but afternoon is okay.
+              </p>
+            </div>
+          </div>
+
+          <!-- Assistant Message -->
+          <div class="flex flex-col gap-md">
+            <p class="font-body text-body-md text-on-surface">
+              No morning flight fits under ₹7,000. These three do, cheapest first.
+            </p>
+
+            <!-- Flight Cards (Slim Boarding Passes) -->
+            <div class="flex flex-col gap-sm">
+              <!-- Card 1: F102 (Selected) -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-primary-tint border-2 border-primary rounded flex items-stretch justify-between">
+                <div class="p-md flex-1 flex flex-col gap-xs">
+                  <div class="flex items-center gap-sm flex-wrap">
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">F102</span>
+                    <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Demo Air</span>
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-primary-container text-on-primary-container font-label text-label-sm">
+                      <span data-design-text-token="label-sm">Lowest fare</span>
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-md flex-wrap">
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">14:00-15:15</span>
+                    <span class="font-mono text-mono-sm text-on-surface-secondary" data-design-text-token="mono-sm">BLR → GOI · Tue 12 Jan 2027</span>
+                  </div>
+                  <p class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Refundable with ₹1,000 fee</p>
+                </div>
+                <div class="border-l border-dashed border-border px-md py-md flex items-center gap-md shrink-0">
+                  <span class="font-mono text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">₹5,000</span>
+                  <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-md py-sm rounded bg-primary text-on-primary font-label text-label-md">
+                    <span data-design-text-token="label-md">Selected</span>
+                  </button>
+                </div>
+              </article>
+
+              <!-- Card 2: F105 -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-border rounded flex items-stretch justify-between">
+                <div class="p-md flex-1 flex flex-col gap-xs">
+                  <div class="flex items-center gap-sm flex-wrap">
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">F105</span>
+                    <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Coastal Wings</span>
+                  </div>
+                  <div class="flex items-center gap-md flex-wrap">
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">17:30-18:45</span>
+                    <span class="font-mono text-mono-sm text-on-surface-secondary" data-design-text-token="mono-sm">BLR → GOI · Tue 12 Jan 2027</span>
+                  </div>
+                  <p class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Refundable with ₹1,500 fee</p>
+                </div>
+                <div class="border-l border-dashed border-border px-md py-md flex items-center gap-md shrink-0">
+                  <span class="font-mono text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">₹5,800</span>
+                  <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center px-md py-sm rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Select</span>
+                  </button>
+                </div>
+              </article>
+
+              <!-- Card 3: F103 -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-border rounded flex items-stretch justify-between">
+                <div class="p-md flex-1 flex flex-col gap-xs">
+                  <div class="flex items-center gap-sm flex-wrap">
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">F103</span>
+                    <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Demo Air</span>
+                  </div>
+                  <div class="flex items-center gap-md flex-wrap">
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">18:00-19:15</span>
+                    <span class="font-mono text-mono-sm text-on-surface-secondary" data-design-text-token="mono-sm">BLR → GOI · Tue 12 Jan 2027</span>
+                  </div>
+                  <p class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Refundable with ₹1,500 fee</p>
+                </div>
+                <div class="border-l border-dashed border-border px-md py-md flex items-center gap-md shrink-0">
+                  <span class="font-mono text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">₹6,500</span>
+                  <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center px-md py-sm rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Select</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <!-- Grounding check line -->
+            <div class="flex items-center gap-xs text-success">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Grounding check passed</span>
+            </div>
+
+            <!-- Suggested replies -->
+            <div class="flex flex-wrap items-center gap-sm">
+              <button type="button" class="px-md py-xs rounded-full bg-surface border border-border font-label text-label-sm text-on-surface hover:border-primary transition-colors duration-state-change">
+                Book F102
+              </button>
+              <button type="button" class="px-md py-xs rounded-full bg-surface border border-border font-label text-label-sm text-on-surface hover:border-primary transition-colors duration-state-change">
+                Show morning flights above ₹7,000
+              </button>
+              <button type="button" class="px-md py-xs rounded-full bg-surface border border-border font-label text-label-sm text-on-surface hover:border-primary transition-colors duration-state-change">
+                Plan a 3-day Goa trip
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Message Box -->
+        <form class="bg-surface border border-border rounded p-sm flex items-center gap-sm">
+          <input type="text" aria-label="Message" placeholder="Ask about flights, dates, or a trip plan..." class="flex-1 border-0 bg-transparent px-sm py-xs font-body text-body-md text-on-surface placeholder:text-on-surface-secondary focus:ring-0 focus:outline-none">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="submit" aria-label="Send message" class="inline-flex items-center justify-center w-9 h-9 rounded bg-primary text-on-primary hover:opacity-90 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_upward</span>
+          </button>
+        </form>
+      </div>
+    </main>
+
+    <!-- Right Panel (360px): Harness Activity -->
+    <aside class="w-inspector shrink-0 bg-surface border-l border-border min-h-[1024px] p-lg flex flex-col gap-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex items-center justify-between pb-md border-b border-border">
+        <h2 class="font-headline text-headline-md text-on-surface">Harness activity</h2>
+        <span class="px-sm py-xs rounded-sm bg-surface-subtle border border-border font-mono text-mono-sm text-on-surface">ReAct</span>
+      </div>
+
+      <!-- Resource Meters -->
+      <div class="flex flex-col gap-md pb-md border-b border-border">
+        <div class="flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-surface-secondary">Model calls</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">3 of 8</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+            <div class="h-full bg-primary rounded-full" style="width: 37.5%;"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-surface-secondary">Tool calls</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">2 of 10</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+            <div class="h-full bg-primary rounded-full" style="width: 20%;"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-surface-secondary">Time</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">2.6 of 60 s</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+            <div class="h-full bg-primary rounded-full" style="width: 4.3%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vertical Event Timeline -->
+      <div class="flex flex-col gap-sm">
+        <span class="font-label text-label-sm text-on-surface-secondary">Event timeline</span>
+        <ol class="flex flex-col gap-md border-l border-border ml-2 pl-md">
+          <li class="relative flex flex-col gap-xs">
+            <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-surface border-2 border-primary"></span>
+            <span class="font-mono text-mono-md text-on-surface">Clock read</span>
+            <span class="font-mono text-mono-sm text-on-surface-secondary">2027-01-12T08:14:00+05:30</span>
+          </li>
+
+          <li class="relative flex flex-col gap-xs">
+            <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-surface border-2 border-primary"></span>
+            <span class="font-mono text-mono-md text-on-surface">Skill loaded: trip-planning</span>
+            <span class="font-body text-body-sm text-on-surface-secondary">Flight search rules active</span>
+          </li>
+
+          <li class="relative flex flex-col gap-xs">
+            <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-success"></span>
+            <div class="flex items-center gap-xs text-success">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+              <span class="font-mono text-mono-md">Policy: allow search_flights</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-secondary">Read-only tool permitted</span>
+          </li>
+
+          <li class="relative flex flex-col gap-xs">
+            <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-surface border-2 border-primary"></span>
+            <span class="font-mono text-mono-md text-on-surface">Tool finished: 3 flights</span>
+            <span class="font-mono text-mono-sm text-on-surface-secondary">F102, F105, F103</span>
+          </li>
+
+          <li class="relative flex flex-col gap-xs">
+            <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-surface border-2 border-primary"></span>
+            <span class="font-mono text-mono-md text-on-surface">State changed: budget ₹7,000</span>
+            <span class="font-body text-body-sm text-on-surface-secondary">Constraint stored in session</span>
+          </li>
+
+          <li class="relative flex flex-col gap-xs">
+            <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-success"></span>
+            <div class="flex items-center gap-xs text-success">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+              <span class="font-mono text-mono-md">Verification: pass</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-secondary">Fares match tool output</span>
+          </li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+
+
+</body></html>

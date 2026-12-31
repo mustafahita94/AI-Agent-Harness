@@ -9,3 +9,5 @@ mcp==1.30.0
 openai==3.67.0
 pydantic==2.14.4
 python-dotenv==1.2.4
+starlette==1.11.2
+uvicorn==0.58.0

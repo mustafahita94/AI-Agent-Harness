@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Travel Companion — A travel agent that has to ask before it acts</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#F5F8F9',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#E9F2F5',
+        'on-surface': '#10212E',
+        'on-surface-secondary': '#5A6B78',
+        'border': '#DCE5E9',
+        'primary': '#0B5D6B',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D6F6FF',
+        'on-primary-container': '#00363F',
+        'primary-tint': '#F8FDFF',
+        'success': '#1F7A50',
+        'on-success': '#FFFFFF',
+        'success-container': '#C0FFD7',
+        'on-success-container': '#003921',
+        'success-tint': '#F5FFF5',
+        'warning': '#A86608',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEEE0',
+        'on-warning-container': '#492900',
+        'error': '#B83A2E',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690002',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'sidebar': '240px',
+        'inspector': '360px',
+      },
+      fontFamily: {
+        'display': ['"Hanken Grotesk"', 'sans-serif'],
+        'headline': ['"Hanken Grotesk"', 'sans-serif'],
+        'title': ['"Hanken Grotesk"', 'sans-serif'],
+        'body': ['"Hanken Grotesk"', 'sans-serif'],
+        'label': ['"Hanken Grotesk"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Top Site Nav (No sidebar) -->
+    <header class="bg-surface border-b border-border">
+      <div class="max-w-6xl mx-auto px-xl py-md flex items-center justify-between">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">flight_takeoff</span>
+          <span class="font-headline text-title-sm text-on-surface">AI Travel Companion</span>
+        </div>
+        <nav aria-label="Site navigation" class="flex items-center gap-lg">
+          <a href="#features" class="font-label text-label-md text-on-surface-secondary hover:text-on-surface transition-colors duration-state-change">How it works</a>
+          <a href="#architecture" class="font-label text-label-md text-on-surface-secondary hover:text-on-surface transition-colors duration-state-change">Architecture</a>
+          <a href="../chat-workspace/ChatWorkspace.html" class="inline-flex items-center justify-center px-md py-sm rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change">
+            Try the demo
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Hero Section -->
+      <section class="max-w-6xl mx-auto px-xl py-2xl grid grid-cols-12 gap-xl items-center">
+        <div class="col-span-5 flex flex-col gap-lg">
+          <div class="flex flex-col gap-md">
+            <h1 class="font-display text-display-lg text-on-surface text-balance">
+              A travel agent that has to ask before it acts
+            </h1>
+            <p class="font-body text-body-md text-on-surface-secondary text-pretty">
+              An AI travel assistant with a harness that checks every tool call, price and booking.
+            </p>
+          </div>
+          <div class="flex items-center gap-md">
+            <a href="../chat-workspace/ChatWorkspace.html" class="inline-flex items-center justify-center px-lg py-sm rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change">
+              Try the demo
+            </a>
+            <a href="#features" class="inline-flex items-center justify-center px-lg py-sm rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change">
+              See how it works
+            </a>
+          </div>
+        </div>
+
+        <!-- Crop of Chat Workspace -->
+        <div class="col-span-7 bg-surface border border-border rounded p-md grid grid-cols-12 gap-md">
+          <div class="col-span-7 flex flex-col gap-sm">
+            <div class="bg-background border border-border rounded p-sm">
+              <p class="font-body text-body-sm text-on-surface">
+                Find me flights from Bengaluru to Goa today under ₹7,000.
+              </p>
+            </div>
+            <div class="bg-primary-tint border-2 border-primary rounded flex items-stretch justify-between">
+              <div class="p-sm flex flex-col gap-xs">
+                <div class="flex items-center gap-sm">
+                  <span class="font-mono text-mono-md text-on-surface">F102</span>
+                  <span class="font-label text-label-sm text-on-surface">Demo Air</span>
+                  <span class="px-xs py-0.5 rounded-sm bg-primary-container text-on-primary-container font-label text-label-sm">Lowest fare</span>
+                </div>
+                <span class="font-mono text-mono-sm text-on-surface-secondary">14:00-15:15 · BLR → GOI</span>
+              </div>
+              <div class="border-l border-dashed border-border p-sm flex items-center gap-sm">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">₹5,000</span>
+                <span class="px-sm py-xs rounded bg-primary-container text-on-primary-container font-label text-label-sm">Selected</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-xs text-success">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm">Grounding check passed</span>
+            </div>
+          </div>
+
+          <div class="col-span-5 bg-background border border-border rounded p-sm flex flex-col gap-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md text-on-surface">Harness activity</span>
+              <span class="font-mono text-mono-sm text-on-surface-secondary">ReAct</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <div class="flex justify-between font-mono text-mono-sm">
+                <span class="text-on-surface-secondary">Model calls</span>
+                <span class="text-on-surface tabular-nums">3 of 8</span>
+              </div>
+              <div class="flex justify-between font-mono text-mono-sm">
+                <span class="text-on-surface-secondary">Tool calls</span>
+                <span class="text-on-surface tabular-nums">2 of 10</span>
+              </div>
+            </div>
+            <div class="pt-xs border-t border-border flex flex-col gap-xs font-mono text-mono-sm">
+              <span class="text-success flex items-center gap-xs">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                <span>Policy: allow search_flights</span>
+              </span>
+              <span class="text-on-surface-secondary">Tool finished: 3 flights</span>
+              <span class="text-success flex items-center gap-xs">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                <span>Verification: pass</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Three Feature Sections with UI Crops -->
+      <section id="features" class="border-t border-border bg-surface py-2xl">
+        <div class="max-w-6xl mx-auto px-xl flex flex-col gap-2xl">
+          <!-- Feature 1 -->
+          <div class="grid grid-cols-12 gap-xl items-center">
+            <div class="col-span-5 flex flex-col gap-sm">
+              <h2 class="font-headline text-headline-lg text-on-surface">Answers come from real tool results</h2>
+              <p class="font-body text-body-md text-on-surface-secondary">
+                Every flight number, departure time, and fare is checked against the tool output before the reply is shown.
+              </p>
+            </div>
+            <div class="col-span-7 bg-background border border-border rounded p-md flex flex-col gap-sm">
+              <div class="flex items-center justify-between bg-surface border border-border rounded p-sm">
+                <span class="font-mono text-mono-sm text-on-surface">Tool finished: 3 flights (F102, F105, F103)</span>
+                <span class="inline-flex items-center gap-xs font-label text-label-sm text-success">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+                  <span>Grounding check passed</span>
+                </span>
+              </div>
+              <div class="bg-surface border border-border rounded p-sm flex items-center justify-between">
+                <span class="font-mono text-mono-sm text-on-surface-secondary">State changed: budget ₹7,000</span>
+                <span class="font-mono text-mono-sm text-success">Verification: pass</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feature 2 -->
+          <div class="grid grid-cols-12 gap-xl items-center">
+            <div class="col-span-7 bg-background border border-border rounded p-md grid grid-cols-11 gap-sm items-center">
+              <div class="col-span-5 bg-surface border border-border rounded p-sm flex flex-col gap-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-md text-on-surface">First draft</span>
+                  <span class="font-label text-label-sm text-error">Failed check</span>
+                </div>
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">Total ₹28,000</span>
+                <span class="font-label text-label-sm text-error">₹3,000 over budget</span>
+              </div>
+              <div class="col-span-1 flex flex-col items-center text-primary">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+              </div>
+              <div class="col-span-5 bg-surface border-2 border-primary rounded p-sm flex flex-col gap-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-md text-on-surface">Verified trip</span>
+                  <span class="font-label text-label-sm text-success">Passed check</span>
+                </div>
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">Total ₹23,000</span>
+                <span class="font-label text-label-sm text-success">₹2,000 left</span>
+              </div>
+            </div>
+            <div class="col-span-5 flex flex-col gap-sm">
+              <h2 class="font-headline text-headline-lg text-on-surface">Plans that check their own budget</h2>
+              <p class="font-body text-body-md text-on-surface-secondary">
+                Totals are calculated in code, not by the model. Over-budget drafts trigger a targeted replan until the itinerary fits.
+              </p>
+            </div>
+          </div>
+
+          <!-- Feature 3 -->
+          <div class="grid grid-cols-12 gap-xl items-center">
+            <div class="col-span-5 flex flex-col gap-sm">
+              <h2 class="font-headline text-headline-lg text-on-surface">No booking without your approval</h2>
+              <p class="font-body text-body-md text-on-surface-secondary">
+                Write actions pause at the policy gate. Typing yes in the chat does not approve a booking.
+              </p>
+            </div>
+            <div class="col-span-7 bg-background border border-border rounded p-md">
+              <div class="bg-surface border-2 border-warning rounded p-md flex items-center justify-between gap-md">
+                <div class="flex flex-col gap-xs">
+                  <div class="flex items-center gap-xs text-warning">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">pending_actions</span>
+                    <span class="font-label text-label-md text-on-surface">Approve this booking? Nothing is booked yet.</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-on-surface-secondary">F102 · Asha Rao · ₹5,000 · Expires in 4:32</span>
+                </div>
+                <div class="flex items-center gap-sm shrink-0">
+                  <span class="px-sm py-xs rounded border border-border font-label text-label-sm text-error">Deny</span>
+                  <span class="px-sm py-xs rounded bg-primary-container font-label text-label-sm text-on-primary-container">Approve booking</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Simple Architecture Diagram -->
+      <section id="architecture" class="max-w-6xl mx-auto px-xl py-2xl flex flex-col gap-lg">
+        <div class="flex flex-col gap-xs">
+          <h2 class="font-headline text-headline-lg text-on-surface">Architecture</h2>
+          <p class="font-body text-body-md text-on-surface-secondary">
+            Built with Python, LangChain, LangGraph, MCP, LangSmith.
+          </p>
+        </div>
+
+        <div class="bg-surface border border-border rounded p-xl flex items-center justify-between gap-md">
+          <div class="flex-1 bg-background border border-border rounded p-md text-center">
+            <span class="font-label text-label-md text-on-surface">Chat</span>
+          </div>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-secondary" aria-hidden="true">arrow_forward</span>
+          <div class="flex-1 bg-primary-tint border-2 border-primary rounded p-md text-center">
+            <span class="font-label text-label-md text-primary">Harness</span>
+          </div>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-secondary" aria-hidden="true">sync_alt</span>
+          <div class="flex-1 bg-background border border-border rounded p-md text-center">
+            <span class="font-label text-label-md text-on-surface">Model</span>
+          </div>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-secondary" aria-hidden="true">arrow_forward</span>
+          <div class="flex-1 bg-background border border-border rounded p-md text-center">
+            <span class="font-label text-label-md text-on-surface">MCP servers</span>
+          </div>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-secondary" aria-hidden="true">arrow_forward</span>
+          <div class="flex-1 bg-background border border-border rounded p-md text-center">
+            <span class="font-label text-label-md text-on-surface">Mock data store</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-surface border-t border-border">
+      <div class="max-w-6xl mx-auto px-xl py-lg flex items-center justify-between">
+        <span class="font-body text-body-sm text-on-surface-secondary">All flights, people and bookings are made up.</span>
+        <span class="font-mono text-mono-sm text-on-surface-secondary">AI Travel Companion</span>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

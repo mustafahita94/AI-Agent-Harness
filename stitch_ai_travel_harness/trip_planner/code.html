@@ -1,0 +1,345 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip Planner — AI Travel Companion</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#F5F8F9',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#E9F2F5',
+        'on-surface': '#10212E',
+        'on-surface-secondary': '#5A6B78',
+        'border': '#DCE5E9',
+        'primary': '#0B5D6B',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D6F6FF',
+        'on-primary-container': '#00363F',
+        'primary-tint': '#F8FDFF',
+        'success': '#1F7A50',
+        'on-success': '#FFFFFF',
+        'success-container': '#C0FFD7',
+        'on-success-container': '#003921',
+        'success-tint': '#F5FFF5',
+        'warning': '#A86608',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEEE0',
+        'on-warning-container': '#492900',
+        'error': '#B83A2E',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690002',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'sidebar': '240px',
+        'inspector': '360px',
+      },
+      fontFamily: {
+        'display': ['"Hanken Grotesk"', 'sans-serif'],
+        'headline': ['"Hanken Grotesk"', 'sans-serif'],
+        'title': ['"Hanken Grotesk"', 'sans-serif'],
+        'body': ['"Hanken Grotesk"', 'sans-serif'],
+        'label': ['"Hanken Grotesk"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Sidebar (240px) -->
+    <aside class="w-sidebar shrink-0 bg-surface border-r border-border flex flex-col justify-between min-h-[1024px] p-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-lg">
+        <div class="pb-md border-b border-border flex flex-col gap-xs">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">flight_takeoff</span>
+            <span class="font-headline text-title-sm text-on-surface">AI Travel Companion</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-secondary">The model proposes. The harness decides.</p>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../chat-workspace/ChatWorkspace.html" class="flex items-center gap-sm px-md py-sm rounded text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-secondary" aria-hidden="true">chat_bubble_outline</span>
+            <span>Chat</span>
+          </a>
+          <a href="../trip-planner/TripPlanner.html" aria-current="page" class="flex items-center gap-sm px-md py-sm rounded bg-primary text-on-primary font-label text-label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
+            <span>Trip planner</span>
+          </a>
+          <a href="../run-inspector/RunInspector.html" class="flex items-center gap-sm px-md py-sm rounded text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-secondary" aria-hidden="true">account_tree</span>
+            <span>Run inspector</span>
+          </a>
+          <a href="../guardrails/Guardrails.html" class="flex items-center gap-sm px-md py-sm rounded text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-secondary" aria-hidden="true">verified_user</span>
+            <span>Guardrails</span>
+          </a>
+        </nav>
+
+        <div class="pt-md border-t border-border flex flex-col gap-sm">
+          <span class="font-label text-label-sm text-on-surface-secondary">Saved preferences</span>
+          <div class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-secondary">Home airport</span>
+              <span class="font-mono text-mono-sm text-on-surface">BLR</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-secondary">Cabin</span>
+              <span class="font-label text-label-sm text-on-surface">Comfortable</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-secondary">Setting</span>
+              <span class="font-label text-label-sm text-on-surface">Beach</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-md border-t border-border flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col">
+            <span class="font-label text-label-md text-on-surface">Asha Rao</span>
+            <span class="font-mono text-mono-sm text-on-surface-secondary">U001</span>
+          </div>
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-surface-subtle border border-border font-label text-label-sm text-on-surface-secondary">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">database</span>
+            <span>Mock data</span>
+          </span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Trip Planner Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-[1024px] bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <header class="bg-surface border-b border-border px-xl py-md flex items-center justify-between">
+        <div class="flex items-center gap-md">
+          <h1 class="font-headline text-headline-md text-on-surface">Trip planner</h1>
+          <span class="px-sm py-xs rounded-sm bg-surface-subtle border border-border font-label text-label-sm text-on-surface-secondary">Seeded demo run</span>
+        </div>
+        <span class="font-mono text-mono-sm text-on-surface-secondary">12 to 14 Jan 2027 · 1 traveller · Budget ₹25,000</span>
+      </header>
+
+      <div class="flex-1 p-xl flex flex-col gap-lg max-w-6xl w-full mx-auto">
+        <!-- Request Summary & Stepper -->
+        <section class="bg-surface border border-border rounded p-md flex flex-col gap-md">
+          <div class="flex items-center justify-between flex-wrap gap-sm">
+            <p class="font-body text-body-md text-on-surface">
+              Three-day Goa trip, 1 traveller, budget <span class="font-mono text-mono-md tabular-nums">₹25,000</span>, 12 to 14 Jan 2027.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-5 gap-sm">
+            <div class="flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-border text-success">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm">Outbound flight</span>
+            </div>
+            <div class="flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-border text-success">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm">Return flight</span>
+            </div>
+            <div class="flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-border text-success">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm">Stay</span>
+            </div>
+            <div class="flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-border text-success">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm">Cost estimates</span>
+            </div>
+            <div class="flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-border text-success">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm">Activities</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Side-by-side Itineraries joined by Replan 1 of 2 -->
+        <section class="grid grid-cols-11 gap-md items-stretch">
+          <!-- Left: First draft (Failed check) -->
+          <article class="col-span-5 bg-surface border border-border rounded p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <div class="flex items-center justify-between pb-sm border-b border-border">
+                <h2 class="font-headline text-headline-md text-on-surface">First draft</h2>
+                <span class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-error-container border border-error font-label text-label-sm text-error">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">cancel</span>
+                  <span>Failed check</span>
+                </span>
+              </div>
+
+              <dl class="flex flex-col gap-sm">
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Outbound flight <span class="font-mono text-mono-sm text-on-surface-secondary">F102</span></dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹5,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Return flight <span class="font-mono text-mono-sm text-on-surface-secondary">F201</span></dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹5,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Goa Coral House (2 nights)</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹12,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Food</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹3,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Local transport</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹1,500</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs">
+                  <dt class="font-body text-body-md text-on-surface">Activities</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹1,500</dd>
+                </div>
+              </dl>
+            </div>
+
+            <!-- Total + Budget Bar -->
+            <div class="pt-md border-t border-border flex flex-col gap-sm">
+              <div class="flex items-baseline justify-between">
+                <span class="font-headline text-headline-md text-on-surface font-mono tabular-nums">Total ₹28,000</span>
+                <span class="font-label text-label-md text-error tabular-nums">₹3,000 over budget</span>
+              </div>
+              <div class="relative pt-xs">
+                <div class="w-full h-2.5 rounded-full bg-surface-subtle overflow-hidden">
+                  <div class="h-full bg-error rounded-full" style="width: 100%;"></div>
+                </div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-on-surface" style="left: 89.2%;" aria-hidden="true"></div>
+                <div class="flex justify-end mt-xs">
+                  <span class="font-mono text-mono-sm text-on-surface-secondary tabular-nums">Budget marker: ₹25,000</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Center Connector: Replan 1 of 2 -->
+          <div class="col-span-1 flex flex-col items-center justify-center gap-xs text-center">
+            <span class="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">arrow_forward</span>
+            <span class="font-mono text-mono-sm text-primary">Replan 1 of 2</span>
+          </div>
+
+          <!-- Right: Verified trip (Passed check, visually stronger) -->
+          <article class="col-span-5 bg-surface border-2 border-primary rounded p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <div class="flex items-center justify-between pb-sm border-b border-border">
+                <h2 class="font-headline text-headline-md text-on-surface">Verified trip</h2>
+                <span class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-success-tint border border-success font-label text-label-sm text-success">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+                  <span>Passed check</span>
+                </span>
+              </div>
+
+              <dl class="flex flex-col gap-sm">
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Outbound flight <span class="font-mono text-mono-sm text-on-surface-secondary">F102</span></dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹5,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Return flight <span class="font-mono text-mono-sm text-on-surface-secondary">F201</span></dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹5,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs px-sm -mx-sm rounded-sm bg-primary-tint border border-primary">
+                  <dt class="font-label text-label-md text-primary flex items-center gap-xs">
+                    <span>Goa Sandbar Guesthouse (2 nights)</span>
+                    <span class="px-xs py-0.5 rounded-sm bg-primary-container text-on-primary-container font-label text-label-sm">Changed</span>
+                  </dt>
+                  <dd class="font-mono text-mono-md text-primary tabular-nums">₹7,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Food</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹3,000</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs border-b border-border">
+                  <dt class="font-body text-body-md text-on-surface">Local transport</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹1,500</dd>
+                </div>
+                <div class="flex items-center justify-between py-xs">
+                  <dt class="font-body text-body-md text-on-surface">Activities</dt>
+                  <dd class="font-mono text-mono-md text-on-surface tabular-nums">₹1,500</dd>
+                </div>
+              </dl>
+            </div>
+
+            <!-- Total + Budget Bar -->
+            <div class="pt-md border-t border-border flex flex-col gap-sm">
+              <div class="flex items-baseline justify-between">
+                <span class="font-headline text-headline-md text-on-surface font-mono tabular-nums">Total ₹23,000</span>
+                <span class="font-label text-label-md text-success tabular-nums">₹2,000 left</span>
+              </div>
+              <div class="relative pt-xs">
+                <div class="w-full h-2.5 rounded-full bg-surface-subtle overflow-hidden">
+                  <div class="h-full bg-success rounded-full" style="width: 82%;"></div>
+                </div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-on-surface" style="left: 89.2%;" aria-hidden="true"></div>
+                <div class="flex justify-end mt-xs">
+                  <span class="font-mono text-mono-sm text-on-surface-secondary tabular-nums">Budget marker: ₹25,000</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Footer Note -->
+        <footer class="bg-surface border border-border rounded px-md py-sm flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">calculate</span>
+          <p class="font-body text-body-sm text-on-surface-secondary">
+            Totals are calculated in code, not by the model. Nothing is booked.
+          </p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>

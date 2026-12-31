@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Travel Companion</title>
+  <meta name="description" content="An AI travel assistant with a harness that checks every tool call, price and booking.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div id="landing" hidden>
+    <header class="site-header">
+      <div class="wide site-bar">
+        <a class="brand" href="#/"><span class="icon" aria-hidden="true">flight_takeoff</span>AI Travel Companion</a>
+        <nav aria-label="Site">
+          <button type="button" class="link" data-scroll="features">How it works</button>
+          <button type="button" class="link" data-scroll="architecture">Architecture</button>
+          <a class="button primary" href="#/chat">Try the demo</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="wide hero">
+        <div>
+          <h1>A travel agent that has to ask before it acts</h1>
+          <p class="muted">An AI travel assistant with a harness that checks every tool call, price and booking.</p>
+          <div class="row">
+            <a class="button primary" href="#/chat">Try the demo</a>
+            <button type="button" class="button" data-scroll="features">See how it works</button>
+          </div>
+        </div>
+        <div class="crop hero-crop" aria-label="Example of the chat and its activity panel" role="img">
+          <div class="stack">
+            <div class="bubble small">Find me flights from Bengaluru to Goa today under ₹7,000.</div>
+            <div class="pass selected small">
+              <div class="pass-main">
+                <div class="row tight"><span class="mono strong">F102</span><span>Demo Air</span><span class="tag">Lowest fare</span></div>
+                <span class="mono muted">14:00-15:15 · BLR → GOI</span>
+              </div>
+              <div class="pass-side"><span class="mono strong">₹5,000</span></div>
+            </div>
+            <span class="status success"><span class="icon">check_circle</span>Grounding check passed</span>
+          </div>
+          <div class="crop-panel">
+            <div class="between"><strong>Harness activity</strong><span class="mono muted">ReAct</span></div>
+            <div class="between mono"><span class="muted">Model calls</span><span>3 of 8</span></div>
+            <div class="between mono"><span class="muted">Tool calls</span><span>2 of 10</span></div>
+            <hr>
+            <span class="status success mono"><span class="icon">check_circle</span>Policy: allow search_flights</span>
+            <span class="mono muted">Tool finished: 3 flights</span>
+            <span class="status success mono"><span class="icon">check_circle</span>Verification: pass</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="band">
+        <div class="wide features">
+          <article>
+            <div>
+              <h2>Answers come from real tool results</h2>
+              <p class="muted">Every flight ID in a reply is checked against what the tools returned. If one does not match, the reply is not shown.</p>
+            </div>
+            <div class="crop stack" aria-hidden="true">
+              <div class="line between"><span class="mono">Tool finished: F102, F105, F103</span><span class="status success"><span class="icon">check_circle</span>Grounding check passed</span></div>
+              <div class="line between"><span class="mono muted">State changed: max_fare_inr ₹7,000</span></div>
+            </div>
+          </article>
+          <article class="flip">
+            <div>
+              <h2>Plans that check their own budget</h2>
+              <p class="muted">Totals are calculated in code, not by the model. A draft that goes over budget is sent back, at most twice.</p>
+            </div>
+            <div class="crop draft-crop" aria-hidden="true">
+              <div class="line stack"><div class="between"><span>First draft</span><span class="status error"><span class="icon">cancel</span>Failed check</span></div><span class="mono strong">Total ₹28,000</span><span class="error">₹3,000 over budget</span></div>
+              <span class="icon accent">arrow_forward</span>
+              <div class="line stack chosen"><div class="between"><span>Verified trip</span><span class="status success"><span class="icon">check_circle</span>Passed check</span></div><span class="mono strong">Total ₹23,000</span><span class="success">₹2,000 left</span></div>
+            </div>
+          </article>
+          <article>
+            <div>
+              <h2>No booking without your approval</h2>
+              <p class="muted">Bookings pause at the policy gate. Typing yes in the chat does not approve one.</p>
+            </div>
+            <div class="crop" aria-hidden="true">
+              <div class="line ask between"><div class="stack tight"><strong><span class="icon warning">pending_actions</span> Approve this booking? Nothing is booked yet.</strong><span class="mono muted">F102 · Asha Rao · ₹5,000 · Expires in 4:32</span></div><span class="tag">Approve booking</span></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="architecture" class="wide architecture">
+        <h2>Architecture</h2>
+        <p class="muted">The harness sits between the model and the tools, so the model never calls a tool directly. Built with Python, LangChain, LangGraph, MCP and LangSmith.</p>
+        <div class="crop arch">
+          <div class="node">Chat</div>
+          <span class="icon" aria-label="to and from">sync_alt</span>
+          <div class="node main">Harness<small>policy, limits, state, verification</small></div>
+          <div class="arch-right">
+            <div class="arch-row"><span class="icon" aria-label="to and from">sync_alt</span><div class="node">Model<small>proposes the next step</small></div></div>
+            <div class="arch-row"><span class="icon" aria-label="to and from">sync_alt</span><div class="node">MCP servers<small>airline, itinerary</small></div><span class="icon" aria-label="to and from">sync_alt</span><div class="node">Mock data store</div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="band"><div class="wide between muted"><span>All flights, people and bookings are made up.</span><span class="mono">AI Travel Companion</span></div></footer>
+  </div>
+
+  <div id="app" hidden>
+    <aside class="sidebar">
+      <div class="side-top">
+        <a class="brand" href="#/"><span class="icon" aria-hidden="true">flight_takeoff</span>AI Travel Companion</a>
+        <p class="muted tagline">The model proposes. The harness decides.</p>
+      </div>
+      <nav aria-label="Pages" id="nav">
+        <a href="#/chat"><span class="icon" aria-hidden="true">chat_bubble_outline</span>Chat</a>
+        <a href="#/planner"><span class="icon" aria-hidden="true">map</span>Trip planner</a>
+        <a href="#/runs"><span class="icon" aria-hidden="true">account_tree</span>Run inspector</a>
+        <a href="#/guardrails"><span class="icon" aria-hidden="true">verified_user</span>Guardrails</a>
+      </nav>
+      <section class="side-preferences" id="preferences" aria-label="Saved preferences"></section>
+      <div class="side-user" id="user"></div>
+    </aside>
+    <main id="view"></main>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

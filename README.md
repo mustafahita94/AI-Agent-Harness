@@ -39,6 +39,26 @@ Follow [`prompts/README.md`](prompts/README.md).
 | 7 | Approval and booking |
 | 8 | Recovery and limits |
 
+## Web interface
+
+A browser UI for the same harness, built from the designs in `stitch_ai_travel_harness/`. On Windows, run these in WSL.
+
+```bash
+.venv/bin/python -m webapp --scripted
+```
+
+Then open http://localhost:8000. `--scripted` replaces only the model with a small script, so it needs no key, uses no quota and works at any time of day (its clock starts at 10:42 India time). Tools, policy, approval, booking and verification are the real ones. It understands only the demo requests. Its data is in `runtime/scripted/` and is reset at each start.
+
+To use your model from `.env`:
+
+```bash
+.venv/bin/python -m webapp
+```
+
+This uses `runtime/dataset/` and the same rate limits as the terminal chat. After 14:00 India time, today's afternoon flight shows as departed.
+
+The server listens on this computer only and has no login. Do not expose it to a network as it is.
+
 ## What's here
 
 | Path | What it is |
