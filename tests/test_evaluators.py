@@ -13,6 +13,7 @@ from tests.fakes import ScriptedModel
 from tests.test_evals import FIRST, F102
 from tests.test_phase2 import NOON
 from travel_assistant.config import load_settings
+from travel_assistant.ratelimit import RateLimiter, RateLimits
 
 EXPECT = {"ids": ["F102"], "not_ids": ["F101"], "events": ["tool_finished"], "store": "unchanged"}
 LIMITS = {"model_calls": 8, "tool_calls": 10, "seconds": 60, "replans": 0}
@@ -128,10 +129,14 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(results, {})
         self.assertIn("Not run: p1-date", run_evals.summary(results, cases))
 
-    async def test_a_limit_event_marks_the_case_not_run(self):
+    async def test_a_daily_limit_during_a_case_marks_it_not_run(self):
+        [case] = run_evals.load_cases(ids=["p1-date"])
         runner = self.runner([AIMessage("unused")])
+        # The day's one allowed request is already used.
+        runner._limiter = RateLimiter(RateLimits(requests_per_day=1), NOON)
+        await runner._limiter.acquire(1, lambda *_: None)
         with self.assertRaises(run_evals.NotRun):
-            runner._check_provider("x", [{"event": "limit_reached", "limit": "requests_per_day"}])
+            await runner.run(case)
         self.assertTrue(runner.stopped)
 
     def folder(self):

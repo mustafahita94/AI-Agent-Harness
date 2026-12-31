@@ -129,11 +129,17 @@ class Runner:
                     fault=case.get("fault", ""),
                 )
                 replies = []
+                problem = ""
                 for message in case["messages"]:
                     reply = self.redactor.text(await assistant.turn(message))
                     replies.append(reply)
                     lines += [f"You: {message}", f"Assistant: {reply}", ""]
-                    self._check_provider(case["id"], events.records)
+                    problem = self._provider_problem(case["id"], events.records)
+                    if problem:
+                        break
+            # Raised out here: inside the server connection it would arrive wrapped in a group.
+            if problem:
+                raise NotRun(problem)
             after = store()
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         (LOG_DIR / f"{case['id']}.log").write_text("\n".join(lines), encoding="utf-8")
@@ -146,14 +152,16 @@ class Runner:
             "limits": {router.REACT: asdict(react), router.PLAN_EXECUTE: asdict(self.settings.plan_limits)},
         }
 
-    def _check_provider(self, case_id: str, records: list[dict[str, Any]]) -> None:
+    def _provider_problem(self, case_id: str, records: list[dict[str, Any]]) -> str:
+        """Why this case cannot be judged, or nothing."""
         for record in records:
             if record["event"] == "limit_reached" and record["limit"] in DAY_LIMITS:
                 # Every later case would stop the same way.
                 self.stopped = f"the daily model limit ({record['limit']}) was reached at {case_id}"
-                raise NotRun(self.stopped)
+                return self.stopped
             if record["event"] == "run_finished" and record["reason"] == "model_error":
-                raise NotRun(f"the model call failed in {case_id}")
+                return f"the model call failed in {case_id}"
+        return ""
 
 
 def describe(case_id: str, scores: dict[str, tuple[int, str]]) -> str:
@@ -239,7 +247,7 @@ def run_experiment(langfuse: Any, runner: Runner, items: list[Any], cases: list[
         metadata={"model": runner.settings.model_name, "commit": commit()},
     )
     langfuse.flush()
-    url = getattr(outcome, "dataset_run_url", None)
+    url = getattr(outcome, "experiment_url", None)
     if url:
         print(f"Experiment: {url}")
     return results
@@ -312,6 +320,9 @@ def main() -> int:
             )
         runner = Runner(settings, clock=clock, limiter=RateLimiter(settings.rate_limits, clock, USAGE_PATH))
         used = requests_used(time.time())
+        if used >= settings.rate_limits.requests_per_day:
+            # Starting anyway would record an empty experiment.
+            raise ConfigError(f"All {used} model requests for the last 24 hours are used. Try again later.")
         print(f"{len(cases)} case(s), model {settings.model_name}. "
               f"{used} of {settings.rate_limits.requests_per_day} requests used in the last 24 hours.")
         try:
