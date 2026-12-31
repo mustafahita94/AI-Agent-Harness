@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from tests.test_phase5 import TRIP
 from travel_assistant.config import load_settings
-from webapp.server import create_app
+from webapp.server import allowed_hosts, create_app
 
 SEARCH = (
     "Find me flights from Bengaluru to Goa today under ₹7,000. I prefer morning flights, "
@@ -127,6 +127,11 @@ class WebTests(unittest.TestCase):
         self.assertEqual(plain.status_code, 409)
         self.assertEqual(self.client.get("/api/state", headers={"host": "evil.example"}).status_code, 400)
         self.assertEqual(self.client.post("/api/turn", json={"message": " "}).status_code, 409)
+
+    def test_only_named_hosts_are_added_for_a_deployment(self):
+        self.assertEqual(allowed_hosts({}), ["localhost", "127.0.0.1"])
+        env = {"RENDER_EXTERNAL_HOSTNAME": "demo.onrender.com", "ALLOWED_HOSTS": "demo.vercel.app, ,"}
+        self.assertEqual(allowed_hosts(env)[2:], ["demo.onrender.com", "demo.vercel.app"])
 
 
 if __name__ == "__main__":

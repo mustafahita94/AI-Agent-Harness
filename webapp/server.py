@@ -1,11 +1,12 @@
-"""The web server. Local only: it has one demo user and no login."""
+"""The web server. It has one demo user, one shared session and no login."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -34,6 +35,13 @@ STATIC = Path(__file__).resolve().parent / "static"
 SCRIPTED_DATASET = ROOT / "runtime" / "scripted" / "dataset"
 HOSTS = ["localhost", "127.0.0.1"]
 MAX_MESSAGE = 1000
+
+
+def allowed_hosts(env: Mapping[str, str] | None = None) -> list[str]:
+    """This machine, plus the host names of a deployment. Render sets the first one itself."""
+    env = os.environ if env is None else env
+    names = [env.get("RENDER_EXTERNAL_HOSTNAME", ""), *env.get("ALLOWED_HOSTS", "").split(",")]
+    return HOSTS + [name.strip() for name in names if name.strip()]
 
 
 def morning_clock() -> Clock:
